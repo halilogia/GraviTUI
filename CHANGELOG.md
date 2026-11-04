@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+- **CI autofix (`.github/workflows/ci-autofix.yml`):** when CI fails on a push, Claude reproduces the failure, fixes the root cause with a test and opens a PR from `ci-autofix/<sha>`. It never pushes to the default branch and may not skip tests, loosen checks or add suppression comments. Needs the `CLAUDE_CODE_OAUTH_TOKEN` secret; without it the job skips.
+
 ### Eklendi
 - `apps/stardew_valley`: Stardew Valley temalı çiftçilik RPG'si (24-bit TrueColor, 32x18 çiftlik). 8 ekinli `CROP_DATABASE`
   (5 büyüme aşaması, yeniden hasat), 6 alet (çapa, sulama kabı 40 su, balta, kazma, tırpan, olta), 4 mevsim x 28 gün takvim
