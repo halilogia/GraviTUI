@@ -1,12 +1,13 @@
 """GraviTUI: Sifir bagimlilikli, 24-bit TrueColor destekli Pure Python TUI cercevesi."""
 from .core import (Color, Style, gradient, gradient_at, Cell, Buffer, DiffWriter, Terminal,
                    enable_windows_vt, terminal_size, translate_key, DEFAULT_STYLE,
-                   WHITE, BLACK, GRAY, RED, GREEN, BLUE, YELLOW, CYAN, MAGENTA, ORANGE)
+                   WHITE, BLACK, GRAY, RED, GREEN, BLUE, YELLOW, CYAN, MAGENTA, ORANGE,
+                   char_width, str_width, parse_sgr_mouse, MOUSE_ON, MOUSE_OFF)
 from .layout import (Rect, Constraint, Percentage, Length, Ratio, Min, Max, Fill, Layout,
                      HORIZONTAL, VERTICAL)
 from .widgets import (Widget, Block, ALL, ROUNDED, DOUBLE, NONE, LEFT, CENTER, RIGHT,
                       Paragraph, Span, Line, ListWidget, ListState, TableWidget, Gauge, Tabs,
-                      Popup, Modal)
+                      Popup, Modal, TextInput, TextInputState, Scrollbar)
 from .extensions import (Canvas3D, Mesh3D, Face, Vector3, Matrix4, Quaternion, ParticleFX,
                          Particle, TileMap, Tile, Tree, TreeNode, ProceduralFlower, FlowerPalette,
                          FlowerPhase, FLOWER_PALETTES, lifecycle, petal_curve, cubic_bezier,

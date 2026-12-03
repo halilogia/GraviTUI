@@ -1,15 +1,27 @@
-"""Terminal: boyut, VT100/UTF-8 modu, alt-screen, imlec ve ham klavye (msvcrt)."""
+"""Terminal: boyut, VT100/UTF-8 modu, alt-screen, SGR fare ve ham klavye."""
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import sys
 from typing import Optional, Tuple
+
+try:
+    import termios
+    import tty
+except ImportError:  # Windows
+    termios = None  # type: ignore[assignment]
+    tty = None  # type: ignore[assignment]
 
 ALT_ON = "\x1b[?1049h"
 ALT_OFF = "\x1b[?1049l"
 CURSOR_HIDE = "\x1b[?25l"
 CURSOR_SHOW = "\x1b[?25h"
+MOUSE_ON = "\x1b[?1000h\x1b[?1006h"
+MOUSE_OFF = "\x1b[?1006l\x1b[?1000l"
+
+_SGR_MOUSE_RE = re.compile(r"^\x1b\[<(\d+);(\d+);(\d+)([Mm])$")
 
 _SPECIAL = {
     # msvcrt: 0x00/0xE0 oneki + kod
@@ -63,10 +75,52 @@ def translate_key(first: str, second: Optional[str] = None) -> str:
     return first
 
 
+def parse_sgr_mouse(seq: str) -> Optional[Tuple[str, int, int]]:
+    """SGR 1006 fare dizisini (olay_adi, x, y) 0-tabanli koordinatlara cozer."""
+    if not seq:
+        return None
+    m = _SGR_MOUSE_RE.match(seq)
+    if not m:
+        return None
+    btn = int(m.group(1))
+    x = max(0, int(m.group(2)) - 1)
+    y = max(0, int(m.group(3)) - 1)
+    if m.group(4) == "m":
+        return ("mouse:release", x, y)
+    if btn & 64:
+        sub = btn & 3
+        if sub == 0:
+            return ("mouse:scroll_up", x, y)
+        if sub == 1:
+            return ("mouse:scroll_down", x, y)
+        return None
+    base = btn & 3
+    if (btn & 32) and base == 3:
+        return ("mouse:move", x, y)
+    if base == 0:
+        return ("mouse:left", x, y)
+    if base == 1:
+        return ("mouse:middle", x, y)
+    if base == 2:
+        return ("mouse:right", x, y)
+    return ("mouse:release", x, y)
+
+
+def _posix_termios():
+    if termios is not None and tty is not None:
+        return termios, tty
+    import termios as _termios
+    import tty as _tty
+    return _termios, _tty
+
+
 class Terminal:
-    def __init__(self, out=None):
+    def __init__(self, out=None, mouse: bool = False):
         self.out = out or sys.stdout
+        self.mouse = mouse
         self._active = False
+        self._posix_attrs = None
+        self._posix_fd: Optional[int] = None
 
     def size(self) -> Tuple[int, int]:
         return terminal_size()
@@ -85,16 +139,42 @@ class Terminal:
 
     def enter(self) -> None:
         enable_windows_vt()
-        self.write(ALT_ON + CURSOR_HIDE + "\x1b[2J\x1b[H")
+        if os.name != "nt":
+            try:
+                if sys.stdin is not None and sys.stdin.isatty():
+                    _termios, _tty = _posix_termios()
+                    fd = sys.stdin.fileno()
+                    if self._posix_attrs is None:
+                        self._posix_attrs = _termios.tcgetattr(fd)
+                        self._posix_fd = fd
+                    _tty.setraw(fd)
+            except Exception:
+                self._posix_attrs = None
+                self._posix_fd = None
         self._active = True
+        seq = ALT_ON + CURSOR_HIDE + "\x1b[2J\x1b[H"
+        if self.mouse:
+            seq += MOUSE_ON
+        self.write(seq)
 
     def leave(self) -> None:
         if self._active:
             self._active = False
             try:
-                self.write("\x1b[0m" + CURSOR_SHOW + ALT_OFF)
+                seq = (MOUSE_OFF if self.mouse else "") + "\x1b[0m" + CURSOR_SHOW + ALT_OFF
+                self.write(seq)
             except OSError:
                 pass  # stdout kapandi (boru koptu); geri yuklenecek bir sey yok
+            if os.name != "nt" and self._posix_attrs is not None:
+                try:
+                    _termios, _ = _posix_termios()
+                    fd = self._posix_fd if self._posix_fd is not None else sys.stdin.fileno()
+                    _termios.tcsetattr(fd, _termios.TCSADRAIN, self._posix_attrs)
+                except Exception:
+                    pass
+                finally:
+                    self._posix_attrs = None
+                    self._posix_fd = None
 
     def disable_raw_mode(self) -> None:
         self.leave()
@@ -134,6 +214,12 @@ class Terminal:
             return translate_key(ch)
         import select
         timeout_sec = max(0.0, timeout_ms / 1000.0)
-        if not select.select([sys.stdin], [], [], timeout_sec)[0]:
+        try:
+            if not select.select([sys.stdin], [], [], timeout_sec)[0]:
+                return None
+            ch = sys.stdin.read(1)
+        except Exception:
             return None
-        return translate_key(sys.stdin.read(1))
+        if not ch:
+            return None
+        return translate_key(ch)

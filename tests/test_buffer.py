@@ -2,6 +2,7 @@ import io
 import unittest
 
 from gravitui import Buffer, Cell, Color, Style, Rect, gradient, translate_key, Terminal
+from gravitui.core import char_width, str_width
 
 
 class TestColor(unittest.TestCase):
@@ -74,6 +75,56 @@ class TestBuffer(unittest.TestCase):
         self.assertTrue(t._active)
         t.disable_raw_mode()
         self.assertFalse(t._active)
+
+    def test_char_width_and_str_width(self):
+        self.assertEqual(char_width(""), 0)
+        self.assertEqual(char_width("a"), 1)
+        self.assertEqual(char_width(" "), 1)
+        self.assertEqual(char_width("ğ"), 1)
+        self.assertEqual(char_width("─"), 1)
+        self.assertEqual(char_width("▀"), 1)
+        self.assertEqual(char_width("中"), 2)
+        self.assertEqual(char_width("Ａ"), 2)
+        self.assertEqual(char_width("🚀"), 2)
+        self.assertEqual(char_width("\u0301"), 0)
+        self.assertEqual(char_width("\ufe0f"), 0)
+        self.assertEqual(char_width("\u200d"), 0)
+        self.assertEqual(char_width("\n"), 0)
+        self.assertEqual(char_width("\x1b"), 0)
+        self.assertEqual(str_width(""), 0)
+        self.assertEqual(str_width("hello"), 5)
+        self.assertEqual(str_width("e\u0301"), 1)
+        self.assertEqual(str_width("中a日"), 5)
+        self.assertEqual(str_width("🚀!"), 3)
+        self.assertEqual(str_width("\u26a0\ufe0f"), 1)
+        self.assertEqual(str_width("a\nb"), 2)
+
+    def test_put_str_wide_and_combining_chars(self):
+        st = Style(fg=Color(10, 20, 30), bg=Color(40, 50, 60), bold=True)
+        b = Buffer(6, 1)
+        cols = b.put_str(0, 0, "中a", st)
+        self.assertEqual(cols, 3)
+        self.assertEqual(b.get(0, 0), Cell("中", st.fg, st.bg, st))
+        self.assertEqual(b.get(1, 0), Cell("", st.fg, st.bg, st))
+        self.assertEqual(b.get(2, 0), Cell("a", st.fg, st.bg, st))
+        self.assertEqual(b.to_lines()[0], "中a   ")
+
+        b2 = Buffer(5, 1)
+        cols2 = b2.put_str(0, 0, "e\u0301\ufe0f\nx")
+        self.assertEqual(cols2, 2)
+        self.assertEqual(b2.get(0, 0).char, "e")
+        self.assertEqual(b2.get(1, 0).char, "x")
+
+    def test_put_str_wide_clip_and_edge(self):
+        b = Buffer(3, 1)
+        cols = b.put_str(2, 0, "中")
+        self.assertEqual(cols, 2)
+        self.assertEqual(b.get(2, 0).char, "中")
+
+        b2 = Buffer(5, 1)
+        b2.put_str(1, 0, "中a", clip=Rect(0, 0, 2, 1))
+        self.assertEqual(b2.get(1, 0).char, "中")
+        self.assertEqual(b2.get(2, 0).char, " ")
 
 
 if __name__ == "__main__":

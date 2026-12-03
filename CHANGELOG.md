@@ -7,6 +7,16 @@
 - **CI autofix (`.github/workflows/ci-autofix.yml`):** when CI fails on a push, Claude reproduces the failure, fixes the root cause with a test and opens a PR from `ci-autofix/<sha>`. It never pushes to the default branch and may not skip tests, loosen checks or add suppression comments. Needs the `CLAUDE_CODE_OAUTH_TOKEN` secret; without it the job skips.
 
 ### Eklendi
+- `extensions.pennywise` 2.0: "Nightmare Maw" çok katmanlı iğne dişler, Deadlights turuncu-kehribar ışık girdabı, süzülen 3D hacimli parlak kırmızı balon ve sallanan kan ipi ("You'll Float Too"), saccade göz atlamaları, kan çanağı kılcal damarlı sklera ve yırtıcı göz bebeği genişlemesi (dilation), makyajdan süzülen viskoz kan damlaları, yatay satır kaymalı kromat sapması (reality glitch), alt-piksel yarım blok (`▀`) TrueColor render modu. Matematik `gravitui/extensions/pennywise_math.py` saf modülüne taşındı (ADR-07 & ADR-09 uyumu). `examples/08_pennywise.py` içerisine `B` (balon), `J` (çene/deadlights), `G` (glitch), `M` (render modu) etkileşimleri eklendi (`tests/test_pennywise.py`, 253 headless test OK).
+- v0.2.0 etkileşim ve uygulama entegrasyonları (250 headless test OK, `gravitui/__init__.py` üzerinden dışa açık):
+  - `core.buffer` & `core.diff`: stdlib `unicodedata` ile sıfır bağımlılıklı `char_width()` ve `str_width()` (`wcwidth` benzeri 0/1/2 genişlik hesabı); `Buffer.put_str` içinde geniş karakter devam hücresi (`""`), `DiffWriter.render` içinde devam hücresi atlama ve genişlik kadar imleç ilerletme (`tests/test_buffer.py`, `tests/test_diff.py`).
+  - `core.terminal`: SGR 1006 fare desteği (`MOUSE_ON`, `MOUSE_OFF`, `Terminal(mouse=False)`, `parse_sgr_mouse()`) ve POSIX `termios`/`tty` raw modu durum kaydetme/geri yükleme (`Terminal.enter()`/`leave()`, headless güvenli + mock testleri, `tests/test_terminal.py`).
+  - `widgets.input_scroll`: `TextInputState` (imleç, ekleme/silme, `handle_key`), `TextInput` (yatay kaydırma, yer tutucu, odak imleci, `Block` desteği) ve orantılı dikey/yatay `Scrollbar` (`tests/test_widgets.py`).
+  - `apps/claude_agent_tree`: tüm `rich` bağımlılıkları kaldırıldı; saf GraviTUI `Buffer` + `Terminal` + `DiffWriter` ile 30 FPS TUI (`render_dashboard`, `build_dashboard_layout`), `AppStore.refresh_live_state()` ile `core/antigravity_state.json` ve `core/live_feed.log` (son 8 satır) canlı durum bağlantısı (`apps/claude_agent_tree/test_agent_tree.py`, `tests/test_apps.py`).
+- Core doküman uyumu: kök `KNOWLEDGE.md` (ADR-01..10 mimari değişmezler, GOTCHA-01..13 tuzaklar,
+  doğrulama komutları) ve kök `TASKS.md` (aktif sprint / backlog / tamamlananlar) eklendi.
+  `README.md` core docs tablosu `DESIGN.md`, `KNOWLEDGE.md`, `TASKS.md`, `AGENTS.md` bağlantılarını içerir;
+  `brain/knowledge.md` ve `brain/tasks.md` kök dosyalara yönlendirir. 219 headless test OK.
 - `apps/stardew_valley`: Stardew Valley temalı çiftçilik RPG'si (24-bit TrueColor, 32x18 çiftlik). 8 ekinli `CROP_DATABASE`
   (5 büyüme aşaması, yeniden hasat), 6 alet (çapa, sulama kabı 40 su, balta, kazma, tırpan, olta), 4 mevsim x 28 gün takvim
   (06:00 başlangıç, 00:00 "Geç oldu!", 02:00 bayılma), 270 enerji / 500g / 12 slotluk çanta, sevkiyat kutusu ve gece özeti,

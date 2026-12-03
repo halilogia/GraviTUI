@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 
+
 @dataclass
 class AgentState:
     model_name: str = "Opus 5.5"
@@ -10,3 +11,6 @@ class AgentState:
     context_window: str = "1M"
     return_title: str = "back to main session · high"
     return_action: str = "review + verify"
+    status: str = "ONLINE"
+    last_updated: str = ""
+

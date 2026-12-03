@@ -8,6 +8,7 @@ from .flower_math import (FlowerPalette, FlowerPhase, FLOWER_PALETTES, lifecycle
 from .eye import CyberEye
 from .eye_math import EyePalette, EYE_PALETTES, get_eye_palette
 from .pennywise import Pennywise
+from .pennywise_math import sample_portrait, calc_gaze, calc_glitch
 from .black_hole import BlackHole, BlackHolePalette, BLACK_HOLE_PALETTES, get_black_hole_palette
 from .black_hole_palette import DEFAULT_PALETTE as BLACK_HOLE_DEFAULT_PALETTE, AURUM_TONE, tone_map
 from .black_hole_plasma import sample_plasma, plasma_flow

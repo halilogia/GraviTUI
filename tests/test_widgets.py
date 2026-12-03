@@ -5,7 +5,7 @@ from gravitui import (Buffer, Rect, Block, ALL, ROUNDED, DOUBLE, NONE, CENTER, R
                       Line, Span, Style, Color, ListWidget, ListState, TableWidget, Length, Fill,
                       Gauge, Tabs, Popup, TileMap, Tile, Tree, TreeNode, ParticleFX)
 from gravitui.extensions import shake_buffer, glitch_buffer
-from gravitui.widgets import wrap_line
+from gravitui.widgets import wrap_line, TextInput, TextInputState, Scrollbar
 
 
 def render(widget, w, h):
@@ -175,6 +175,144 @@ class TestExtensions(unittest.TestCase):
         fx.update(0.05)
         fx.update(0.1)
         self.assertEqual(fx.shake_offset, (0, 0))
+
+
+class TestTextInputState(unittest.TestCase):
+    def test_insert_space_and_cursor_navigation(self):
+        st = TextInputState()
+        for ch in "ab":
+            self.assertTrue(st.handle_key(ch))
+        self.assertTrue(st.handle_key("space"))
+        st.insert("cd")
+        self.assertEqual(st.text, "ab cd")
+        self.assertEqual(st.cursor, 5)
+        self.assertTrue(st.handle_key("home"))
+        self.assertEqual(st.cursor, 0)
+        self.assertTrue(st.handle_key("left"))
+        self.assertEqual(st.cursor, 0)
+        self.assertTrue(st.handle_key("right"))
+        self.assertEqual(st.cursor, 1)
+        self.assertTrue(st.handle_key("X"))
+        self.assertEqual(st.text, "aXb cd")
+        self.assertTrue(st.handle_key("end"))
+        self.assertEqual(st.cursor, 6)
+        self.assertTrue(st.handle_key("right"))
+        self.assertEqual(st.cursor, 6)
+
+    def test_backspace_delete_and_clear(self):
+        st = TextInputState("abcd", cursor=2)
+        self.assertTrue(st.handle_key("backspace"))
+        self.assertEqual((st.text, st.cursor), ("acd", 1))
+        self.assertTrue(st.handle_key("delete"))
+        self.assertEqual((st.text, st.cursor), ("ad", 1))
+        st.handle_key("home")
+        self.assertTrue(st.handle_key("backspace"))
+        self.assertEqual((st.text, st.cursor), ("ad", 0))
+        st.handle_key("end")
+        self.assertTrue(st.handle_key("delete"))
+        self.assertEqual((st.text, st.cursor), ("ad", 2))
+        st.clear()
+        self.assertEqual((st.text, st.cursor), ("", 0))
+
+    def test_unsupported_keys_unfocused_and_bounds(self):
+        st = TextInputState("hi", cursor=99)
+        self.assertEqual(st.cursor, 2)
+        for key in ("enter", "esc", "tab", "up", "down", "\n", "", "ctrl+c"):
+            self.assertFalse(st.handle_key(key))
+        self.assertEqual(st.text, "hi")
+        st.focused = False
+        self.assertFalse(st.handle_key("a"))
+        self.assertFalse(st.handle_key("backspace"))
+        self.assertEqual(st.text, "hi")
+        st = TextInputState("hi", cursor=-5)
+        self.assertEqual(st.cursor, 0)
+
+
+class TestTextInput(unittest.TestCase):
+    def test_placeholder_and_focus_cursor(self):
+        st = TextInputState(focused=True)
+        w = TextInput(st, placeholder="Ara...")
+        b = render(w, 10, 1)
+        self.assertEqual(b.to_lines()[0], "Ara...    ")
+        self.assertEqual(b.get(0, 0).bg, Color(255, 215, 80))
+        self.assertEqual(b.get(0, 0).fg, Color(10, 8, 22))
+        self.assertTrue(b.get(0, 0).style.bold)
+        self.assertEqual(b.get(1, 0).fg, Color(130, 125, 160))
+        self.assertTrue(b.get(1, 0).style.dim)
+
+        st.focused = False
+        b2 = render(w, 10, 1)
+        self.assertIsNone(b2.get(0, 0).bg)
+        self.assertEqual(b2.get(0, 0).fg, Color(130, 125, 160))
+
+    def test_horizontal_scroll_keeps_cursor_visible(self):
+        st = TextInputState("abcdefghij", cursor=10, focused=True)
+        w = TextInput(st)
+        b = render(w, 5, 1)
+        self.assertEqual(b.to_lines()[0], "ghij ")
+        self.assertEqual(b.get(4, 0).bg, Color(255, 215, 80))
+        for _ in range(5):
+            st.handle_key("left")
+        self.assertEqual(st.cursor, 5)
+        b2 = render(w, 5, 1)
+        self.assertEqual(b2.to_lines()[0], "fghij")
+        self.assertEqual(b2.get(0, 0).char, "f")
+        self.assertEqual(b2.get(0, 0).bg, Color(255, 215, 80))
+
+    def test_block_clip_and_empty_area(self):
+        st = TextInputState("hello", cursor=2, focused=True)
+        w = TextInput(st, block=Block(ROUNDED, "Ad"))
+        b = Buffer(12, 5)
+        b.fill(b.area, ".")
+        w.render(Rect(1, 1, 9, 3), b)
+        lines = b.to_lines()
+        self.assertEqual(lines[0], "." * 12)
+        self.assertEqual(lines[1], ".╭ Ad ───╮..")
+        self.assertEqual(lines[2], ".│hello  │..")
+        self.assertEqual(lines[3], ".╰───────╯..")
+        self.assertEqual(b.get(4, 2).char, "l")
+        self.assertEqual(b.get(4, 2).bg, Color(255, 215, 80))
+
+        before = b.to_lines()
+        w.render(Rect(0, 0, 0, 3), b)
+        w.render(Rect(0, 0, 3, 0), b)
+        self.assertEqual(b.to_lines(), before)
+
+
+class TestScrollbar(unittest.TestCase):
+    def test_vertical_positions_and_clip(self):
+        for off, thumb_rows in ((0, {0, 1}), (40, {4, 5}), (80, {8, 9})):
+            b = Buffer(5, 10)
+            b.fill(b.area, ".")
+            Scrollbar(total=100, offset=off, visible=20).render(b.area, b)
+            for y in range(10):
+                self.assertEqual(b.get(0, y).char, ".")
+                expected = "█" if y in thumb_rows else "│"
+                self.assertEqual(b.get(4, y).char, expected)
+                if y in thumb_rows:
+                    self.assertEqual(b.get(4, y).fg, Color(255, 215, 80))
+                else:
+                    self.assertEqual(b.get(4, y).fg, Color(90, 80, 140))
+
+    def test_horizontal_orientation(self):
+        b = Buffer(10, 3)
+        b.fill(b.area, ".")
+        Scrollbar(total=100, offset=80, visible=20, orientation="horizontal",
+                  track_char="─").render(b.area, b)
+        self.assertEqual(b.to_lines()[0], "." * 10)
+        self.assertEqual(b.to_lines()[1], "." * 10)
+        self.assertEqual(b.to_lines()[2], "────────██")
+
+    def test_edge_cases(self):
+        b = render(Scrollbar(total=5, offset=0, visible=10), 2, 4)
+        self.assertEqual([b.get(1, y).char for y in range(4)], ["█"] * 4)
+
+        b_zero = render(Scrollbar(total=0, offset=0, visible=5), 2, 4)
+        self.assertEqual([b_zero.get(1, y).char for y in range(4)], ["│"] * 4)
+
+        b_empty = Buffer(4, 4)
+        Scrollbar(10, 0, 2).render(Rect(0, 0, 0, 4), b_empty)
+        self.assertEqual(b_empty.to_lines(), ["    "] * 4)
 
 
 if __name__ == "__main__":

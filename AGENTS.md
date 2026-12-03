@@ -25,3 +25,6 @@ Windows Terminal birincil hedeftir; POSIX geri dönüşü korunur.
 python -m unittest discover -s tests -t .
 .\run.ps1 -Example 2
 ```
+
+## Hafıza
+- Oturum başında .agents/memory/MEMORY.md indeksini oku.

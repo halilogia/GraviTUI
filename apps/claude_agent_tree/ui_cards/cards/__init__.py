@@ -1,7 +1,4 @@
-from .advisor_card import render_advisor_card
-from .session_card import render_session_card, render_return_card
-from .fork_card import render_fork_card
-from .subagent_card import render_subagent_card
+import importlib
 
 __all__ = [
     "render_advisor_card",
@@ -10,3 +7,19 @@ __all__ = [
     "render_fork_card",
     "render_subagent_card",
 ]
+
+_EXPORTS = {
+    "render_advisor_card": ".advisor_card",
+    "render_session_card": ".session_card",
+    "render_return_card": ".session_card",
+    "render_fork_card": ".fork_card",
+    "render_subagent_card": ".subagent_card",
+}
+
+
+def __getattr__(name: str):
+    mod_name = _EXPORTS.get(name)
+    if mod_name is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    mod = importlib.import_module(mod_name, __name__)
+    return getattr(mod, name)

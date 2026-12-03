@@ -3,6 +3,7 @@ import re
 import unittest
 
 from gravitui import Buffer, DiffWriter, Color, Style
+from gravitui.core import char_width
 
 
 class TestDiff(unittest.TestCase):
@@ -69,6 +70,43 @@ class TestDiff(unittest.TestCase):
         n = w.flush(b)
         self.assertEqual(n, len(s.getvalue()))
         self.assertIn("ok", s.getvalue())
+
+    def test_wide_char_skips_continuation_and_advances_cx(self):
+        w = DiffWriter()
+        b = Buffer(6, 1)
+        b.put_str(0, 0, "中a")
+        out = w.render(b)
+        self.assertIn("中a", out)
+        # Wide char at x=0 advances cx to 2, so 'a' at x=2 needs no extra cursor jump.
+        self.assertEqual(len(re.findall(r"\x1b\[\d+;\d+H", out)), 1)
+        self.assertEqual(w.render(b), "")
+
+    def test_wide_char_incremental_and_replace(self):
+        w = DiffWriter()
+        b = Buffer(6, 1)
+        b.put_str(0, 0, "ab")
+        w.render(b)
+        b.put_str(0, 0, "中")
+        out = w.render(b)
+        self.assertIn("中", out)
+        self.assertEqual(len(re.findall(r"\x1b\[\d+;\d+H", out)), 1)
+
+        b.put_str(2, 0, "z")
+        out2 = w.render(b)
+        self.assertIn("\x1b[1;3H", out2)
+        self.assertIn("z", out2)
+        self.assertNotIn("中", out2)
+
+    def test_zero_width_manual_cell_advances_cx_at_least_one(self):
+        w = DiffWriter()
+        b = Buffer(4, 1)
+        w.render(b)
+        b.set_char(0, 0, "\u0301")
+        b.set_char(1, 0, "x")
+        out = w.render(b)
+        self.assertEqual(char_width("\u0301"), 0)
+        self.assertEqual(len(re.findall(r"\x1b\[\d+;\d+H", out)), 1)
+        self.assertIn("\u0301x", out)
 
 
 if __name__ == "__main__":

@@ -1,10 +1,11 @@
-"""Pennywise animasyon ve Buffer sınır sözleşmesi testleri."""
+"""Pennywise animasyon, kabus modları ve Buffer sınır sözleşmesi testleri."""
 import importlib.util
 from pathlib import Path
 import sys
 import unittest
 
 from gravitui import Buffer, Pennywise, Rect, Style, Color
+from gravitui.extensions.pennywise_math import calc_gaze, calc_glitch, sample_portrait
 
 
 class TestPennywise(unittest.TestCase):
@@ -62,14 +63,80 @@ class TestPennywise(unittest.TestCase):
         face.render(b.area, b)
         self.assertEqual(a.cells, b.cells)
         self.assertGreater(sum(c.fg.r > 60 for row in a.cells for c in row if c.fg), 100)
+
+        # Zaman ilerleyince tampon değişmeli
         face.tick(0.2)
         face.render(b.area, b)
         self.assertNotEqual(a.cells, b.cells)
+
+        # 1. Matris -> Yoğunluk
         face.next_matrix_style()
+        self.assertEqual(face.matrix_style, 'density')
         face.render(b.area, b)
         self.assertTrue(set(''.join(b.to_lines())) <= set(' .:-=+*#%@'))
+
+        # 2. Yoğunluk -> Alt-piksel Yarım Blok (▀)
+        face.next_matrix_style()
+        self.assertEqual(face.matrix_style, 'halfblock')
+        face.render(b.area, b)
+        self.assertTrue('▀' in ''.join(b.to_lines()))
+
+        # 3. Yarım Blok -> Matris
         face.next_matrix_style()
         self.assertEqual(face.matrix_style, 'matrix')
+
+    def test_nightmare_maw_and_deadlights(self):
+        face = Pennywise()
+        self.assertEqual(face.jaw_target, 0.0)
+        self.assertEqual(face.jaw_open, 0.0)
+        face.tick(5.0)
+        face.toggle_jaw()
+        self.assertEqual(face.jaw_target, 1.0)
+        face.tick(1.0)
+        self.assertGreater(face.jaw_open, 0.8)
+        buf = Buffer(80, 30)
+        face.render(buf.area, buf)
+        # Ağız açıldığında dişler ve Deadlights parlaklığı render edilmiş olmalı
+        self.assertGreater(sum(c.fg.r > 150 for row in buf.cells for c in row if c.fg), 50)
+        face.toggle_jaw()
+        self.assertEqual(face.jaw_target, 0.0)
+
+    def test_crimson_balloon_and_kan_ipi(self):
+        face = Pennywise()
+        face.tick(5.0)
+        self.assertTrue(face.balloon)
+        self.assertFalse(face.toggle_balloon())
+        self.assertFalse(face.balloon)
+        self.assertTrue(face.toggle_balloon())
+        self.assertTrue(face.balloon)
+        buf = Buffer(80, 30)
+        face.render(buf.area, buf)
+        self.assertGreater(sum(c.fg.r > 100 for row in buf.cells for c in row if c.fg), 50)
+
+    def test_glitch_and_saccade_math(self):
+        # Gaze determinizmi ve sınırları
+        gaze0 = calc_gaze(0.0)
+        self.assertEqual(gaze0, (0.0, 0.0, 0.5))
+        gx, gy, dil = calc_gaze(4.2, seed=11)
+        self.assertTrue(-1.0 <= gx <= 1.0)
+        self.assertTrue(-1.0 <= gy <= 1.0)
+        self.assertTrue(0.0 <= dil <= 1.0)
+
+        # Glitch seviyeleri döngüsü
+        face = Pennywise()
+        self.assertEqual(face.glitch_level, 0)
+        self.assertEqual(face.cycle_glitch(), 1)
+        self.assertEqual(face.cycle_glitch(), 2)
+        self.assertEqual(face.cycle_glitch(), 3)
+        self.assertEqual(face.cycle_glitch(), 0)
+
+        # Glitch satır hesaplayıcı
+        shift, corrupt, chroma = calc_glitch(10, 2.5, 0)
+        self.assertEqual((shift, corrupt, chroma), (0, False, 0.0))
+        # Glitch seviye 3'te sınır aşımı olmadan tampona çizim
+        face.glitch_level = 3
+        buf = Buffer(60, 24)
+        face.render(buf.area, buf)
 
     def test_demo_controls_and_hub_entry(self):
         root = Path(__file__).resolve().parents[1]
@@ -80,13 +147,32 @@ class TestPennywise(unittest.TestCase):
             spec.loader.exec_module(demo)
         finally:
             sys.path.pop(0)
+
+        # Standart tuşlar
         demo.on_key('space')
         self.assertTrue(demo.portrait.paused)
+        demo.on_key('r')
+        self.assertEqual(demo.portrait.time, 0.0)
+        curr_style = demo.portrait.matrix_style
         demo.on_key('m')
-        self.assertEqual(demo.portrait.matrix_style, 'density')
+        self.assertNotEqual(demo.portrait.matrix_style, curr_style)
+
+        # Yeni korku kontrolleri (B, J, G)
+        prev_balloon = demo.portrait.balloon
+        demo.on_key('b')
+        self.assertNotEqual(demo.portrait.balloon, prev_balloon)
+        demo.on_key('j')
+        self.assertEqual(demo.portrait.jaw_target, 1.0)
+        curr_glitch = demo.portrait.glitch_level
+        demo.on_key('g')
+        self.assertEqual(demo.portrait.glitch_level, (curr_glitch + 1) % 4)
+
         self.assertTrue(demo.on_key('esc'))
+        self.assertTrue(demo.on_key('q'))
+
         for w, h in ((0, 0), (1, 1), (80, 24)):
             demo.draw(Buffer(w, h), 0.1)
+
         import run_hub
         item = next(it for it in run_hub.ITEMS if it['id'] == 'pennywise')
         self.assertTrue(Path(item['path']).is_file())

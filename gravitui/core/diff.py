@@ -4,7 +4,7 @@ from __future__ import annotations
 import sys
 from typing import Optional
 
-from .buffer import Buffer, Cell
+from .buffer import Buffer, Cell, char_width
 
 
 class DiffWriter:
@@ -30,6 +30,8 @@ class DiffWriter:
             prow = None if full else self.prev.cells[y]
             for x in range(buf.width):
                 cell: Cell = row[x]
+                if cell.char == "":
+                    continue  # genis karakterin devam hucresi
                 if prow is not None and prow[x] == cell:
                     continue
                 if full and cell == Cell():
@@ -41,7 +43,7 @@ class DiffWriter:
                     parts.append(st.sgr())
                     last_style = st
                 parts.append(cell.char)
-                cx, cy = x + 1, y
+                cx, cy = x + max(1, char_width(cell.char)), y
         if parts:
             parts.append("\x1b[0m")
         self.prev = buf.copy()

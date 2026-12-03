@@ -1,7 +1,9 @@
 import io
 import unittest
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
 
+from gravitui.core import MOUSE_OFF, MOUSE_ON, parse_sgr_mouse
 from gravitui.core.terminal import Terminal, terminal_size, translate_key, enable_windows_vt
 
 
@@ -52,6 +54,87 @@ class TestTerminal(unittest.TestCase):
         self.assertEqual(translate_key("\x00", "H"), "up")
         self.assertEqual(translate_key("\xe0", "P"), "down")
         self.assertEqual(translate_key("a"), "a")
+
+    def test_sgr_mouse_sequences_on_terminal(self):
+        self.assertEqual(MOUSE_ON, "\x1b[?1000h\x1b[?1006h")
+        self.assertEqual(MOUSE_OFF, "\x1b[?1006l\x1b[?1000l")
+
+        stream_no_mouse = io.StringIO()
+        term_no_mouse = Terminal(out=stream_no_mouse, mouse=False)
+        term_no_mouse.enter()
+        term_no_mouse.leave()
+        self.assertNotIn(MOUSE_ON, stream_no_mouse.getvalue())
+        self.assertNotIn(MOUSE_OFF, stream_no_mouse.getvalue())
+
+        stream = io.StringIO()
+        term = Terminal(out=stream, mouse=True)
+        term.enter()
+        self.assertIn(MOUSE_ON, stream.getvalue())
+        term.leave()
+        self.assertIn(MOUSE_OFF, stream.getvalue())
+
+    def test_parse_sgr_mouse(self):
+        self.assertEqual(parse_sgr_mouse("\x1b[<0;1;1M"), ("mouse:left", 0, 0))
+        self.assertEqual(parse_sgr_mouse("\x1b[<1;5;3M"), ("mouse:middle", 4, 2))
+        self.assertEqual(parse_sgr_mouse("\x1b[<2;12;8M"), ("mouse:right", 11, 7))
+        self.assertEqual(parse_sgr_mouse("\x1b[<0;10;20m"), ("mouse:release", 9, 19))
+        self.assertEqual(parse_sgr_mouse("\x1b[<2;10;20m"), ("mouse:release", 9, 19))
+        self.assertEqual(parse_sgr_mouse("\x1b[<3;4;5M"), ("mouse:release", 3, 4))
+        self.assertEqual(parse_sgr_mouse("\x1b[<64;15;6M"), ("mouse:scroll_up", 14, 5))
+        self.assertEqual(parse_sgr_mouse("\x1b[<65;15;6M"), ("mouse:scroll_down", 14, 5))
+        self.assertEqual(parse_sgr_mouse("\x1b[<4;2;3M"), ("mouse:left", 1, 2))
+        self.assertEqual(parse_sgr_mouse("\x1b[<80;2;3M"), ("mouse:scroll_up", 1, 2))
+        self.assertEqual(parse_sgr_mouse("\x1b[<35;7;9M"), ("mouse:move", 6, 8))
+        for bad in ("", "a", "\x1b[A", "\x1b[<0;1;1", "\x1b[<x;1;1M", "\x1b[<0;1;1Mextra"):
+            self.assertIsNone(parse_sgr_mouse(bad))
+
+    def test_posix_termios_save_and_restore(self):
+        saved_attrs = ["orig_termios"]
+        mock_termios = MagicMock()
+        mock_termios.TCSADRAIN = 1
+        mock_termios.tcgetattr.return_value = saved_attrs
+        mock_tty = MagicMock()
+        fake_stdin = SimpleNamespace(isatty=lambda: True, fileno=lambda: 7)
+        stream = io.StringIO()
+
+        with (patch("gravitui.core.terminal.os.name", "posix"),
+              patch("gravitui.core.terminal.sys.stdin", fake_stdin),
+              patch("gravitui.core.terminal.termios", mock_termios),
+              patch("gravitui.core.terminal.tty", mock_tty)):
+            term = Terminal(out=stream)
+            term.enter()
+            term.enter()  # idempotent save: should not overwrite saved_attrs
+            mock_termios.tcgetattr.assert_called_once_with(7)
+            self.assertEqual(mock_tty.setraw.call_count, 2)
+            term.leave()
+            term.leave()  # idempotent restore
+            mock_termios.tcsetattr.assert_called_once_with(7, 1, saved_attrs)
+
+    def test_posix_headless_and_error_safe(self):
+        mock_termios = MagicMock()
+        mock_tty = MagicMock()
+        headless_stdin = SimpleNamespace(isatty=lambda: False, fileno=lambda: 0)
+        with (patch("gravitui.core.terminal.os.name", "posix"),
+              patch("gravitui.core.terminal.sys.stdin", headless_stdin),
+              patch("gravitui.core.terminal.termios", mock_termios),
+              patch("gravitui.core.terminal.tty", mock_tty)):
+            term = Terminal(out=io.StringIO())
+            term.enter()
+            term.leave()
+            mock_termios.tcgetattr.assert_not_called()
+            mock_tty.setraw.assert_not_called()
+
+        broken_termios = MagicMock()
+        broken_termios.tcgetattr.side_effect = OSError("not a tty")
+        tty_stdin = SimpleNamespace(isatty=lambda: True, fileno=lambda: 0)
+        with (patch("gravitui.core.terminal.os.name", "posix"),
+              patch("gravitui.core.terminal.sys.stdin", tty_stdin),
+              patch("gravitui.core.terminal.termios", broken_termios),
+              patch("gravitui.core.terminal.tty", mock_tty)):
+            term = Terminal(out=io.StringIO())
+            term.enter()
+            term.leave()
+            self.assertFalse(term._active)
 
 
 if __name__ == "__main__":

@@ -1,11 +1,34 @@
-"""Hucre izgarasi: Cell ve Buffer."""
+"""Hucre izgarasi: Cell, Buffer ve Unicode genislik hesabi."""
 from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Optional
+import unicodedata
 
 from .style import Style, DEFAULT_STYLE, Color
 from ..layout.rect import Rect
+
+
+def char_width(ch: str) -> int:
+    """Tek Unicode karakterin terminal sutun genisligini dondurur (0, 1 veya 2)."""
+    if not ch:
+        return 0
+    if len(ch) > 1:
+        return sum(char_width(c) for c in ch)
+    if " " <= ch <= "~":
+        return 1
+    if (unicodedata.combining(ch)
+            or unicodedata.category(ch) in ("Cc", "Cf", "Mn", "Me")
+            or ch in ("\ufe0f", "\ufe0e")):
+        return 0
+    if unicodedata.east_asian_width(ch) in ("W", "F"):
+        return 2
+    return 1
+
+
+def str_width(text: str) -> int:
+    """Metnin toplam terminal sutun genisligini dondurur."""
+    return sum(char_width(ch) for ch in text)
 
 
 @dataclass(frozen=True)
@@ -52,13 +75,19 @@ class Buffer:
 
     def put_str(self, x: int, y: int, text: str, style: Style = DEFAULT_STYLE,
                 clip: Optional[Rect] = None) -> int:
-        """Metni yazar; clip/tampon disini keser. Yazilan hucre sayisini dondurur."""
-        n = 0
+        """Metni yazar; genis ve sifir-genislikli karakterleri isler, toplam sutunu dondurur."""
+        col = 0
         for ch in text:
-            if self.in_bounds(x + n, y) and (clip is None or clip.contains(x + n, y)):
-                self.cells[y][x + n] = Cell(ch, style.fg, style.bg, style)
-            n += 1
-        return n
+            w = char_width(ch)
+            if w == 0:
+                continue
+            if self.in_bounds(x + col, y) and (clip is None or clip.contains(x + col, y)):
+                self.cells[y][x + col] = Cell(ch, style.fg, style.bg, style)
+            if w == 2:
+                if self.in_bounds(x + col + 1, y) and (clip is None or clip.contains(x + col + 1, y)):
+                    self.cells[y][x + col + 1] = Cell("", style.fg, style.bg, style)
+            col += w
+        return col
 
     def set_string(self, x: int, y: int, text: str, style: Style = DEFAULT_STYLE,
                    clip: Optional[Rect] = None) -> int:

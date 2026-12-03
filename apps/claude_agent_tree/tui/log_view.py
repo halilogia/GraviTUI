@@ -1,8 +1,21 @@
-from rich.panel import Panel
-from rich.table import Table
-from rich.text import Text
-from rich import box
-from theme.colors import ThemeColors
+from gravitui import (
+    LEFT,
+    ROUNDED,
+    Block,
+    Buffer,
+    Color,
+    Line,
+    Paragraph,
+    Rect,
+    Span,
+    Style,
+)
+
+if __package__ and "." in __package__:
+    from ..theme.colors import ThemeColors
+else:
+    from theme.colors import ThemeColors
+
 
 def get_tag_color(tag: str) -> str:
     t = tag.lower()
@@ -14,30 +27,50 @@ def get_tag_color(tag: str) -> str:
         return ThemeColors.OPUS_ACCENT
     return ThemeColors.SUBAGENT_ACCENT
 
-def render_session_logs(logs) -> Panel:
-    """Renders the terminal session log panel."""
-    grid = Table.grid(expand=True)
-    grid.add_column()
 
-    # Show the last 4 to 5 entries
-    display_logs = logs[-4:] if len(logs) > 4 else logs
-    
+def render_session_logs(logs, area: Rect, buf: Buffer) -> None:
+    """Renders the terminal session log panel into a GraviTUI Buffer."""
+    if area.is_empty():
+        return
+
+    bg = Color.from_hex(ThemeColors.LOG_BG)
+    border = Color.from_hex(ThemeColors.LOG_BORDER)
+    text_primary = Color.from_hex(ThemeColors.TEXT_PRIMARY)
+    text_secondary = Color.from_hex(ThemeColors.TEXT_SECONDARY)
+    text_muted = Color.from_hex(ThemeColors.TEXT_MUTED)
+    meta_fg = Color.from_hex(ThemeColors.JEV_ACCENT)
+
+    panel_style = Style(bg=bg)
+    block = Block(
+        borders=ROUNDED,
+        title="session log",
+        title_align=LEFT,
+        border_style=Style(fg=border),
+        title_style=Style(fg=text_secondary, bold=True),
+        style=panel_style,
+    )
+    block.render(area, buf)
+
+    inner = block.inner(area).pad(1, 0, 1, 0)
+    if inner.is_empty():
+        return
+
+    display_logs = logs[-inner.height :] if logs else []
+    lines = []
     for entry in display_logs:
         source_name = getattr(entry, "source", getattr(entry, "tag", "system"))
         meta_info = getattr(entry, "meta", getattr(entry, "detail", ""))
-        col = get_tag_color(source_name)
-        line = Text()
-        line.append(f" {entry.time}  ", style=f"dim {ThemeColors.TEXT_MUTED}")
-        line.append(f"[{source_name:<10}] ", style=f"bold {col}")
-        line.append(f"{entry.message:<44} ", style=ThemeColors.TEXT_PRIMARY)
-        if meta_info:
-            line.append(f"({meta_info})", style="dim cyan")
-        grid.add_row(line)
+        tag_color = Color.from_hex(get_tag_color(source_name))
 
-    return Panel(
-        grid,
-        title=f"[bold {ThemeColors.TEXT_SECONDARY}]── session log ─────────────────────────────────────────────────────────────[/]",
-        border_style=ThemeColors.LOG_BORDER,
-        box=box.ROUNDED,
-        padding=(0, 1)
-    )
+        spans = [
+            Span(f"{entry.time}  ", Style(fg=text_muted, bg=bg, dim=True)),
+            Span(f"[{source_name:<10}] ", Style(fg=tag_color, bg=bg, bold=True)),
+        ]
+        if meta_info:
+            spans.append(Span(f"{entry.message:<44} ", Style(fg=text_primary, bg=bg)))
+            spans.append(Span(f"({meta_info})", Style(fg=meta_fg, bg=bg, dim=True)))
+        else:
+            spans.append(Span(entry.message, Style(fg=text_primary, bg=bg)))
+        lines.append(Line(spans))
+
+    Paragraph(lines, style=panel_style, align=LEFT, wrap=False).render(inner, buf)

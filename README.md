@@ -39,7 +39,19 @@ python run_hub.py stardew   # Stardew Valley TUI çiftçilik oyununu başlatır
 ## Gereksinimler
 
 Python 3.9+ (3.13 ile doğrulandı). Windows'ta `msvcrt`/`ctypes` (stdlib). Harici paket yok.
-Ayrıntılar: [ARCHITECTURE.md](ARCHITECTURE.md), [ROADMAP.md](ROADMAP.md), [CHANGELOG.md](CHANGELOG.md).
+
+## 📚 Core Docs
+
+| Belge | İçerik |
+|-------|--------|
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Katmanlar, çizim hattı, temel tipler, layout çözücü |
+| [DESIGN.md](DESIGN.md) | Görsel anayasa: 24-bit palet, tipografi, spacing, radii, bileşen kuralları |
+| [ROADMAP.md](ROADMAP.md) | Sürüm kilometre taşları (v0.1 → v0.4) |
+| [CHANGELOG.md](CHANGELOG.md) | Keep a Changelog + SemVer kayıtları |
+| [KNOWLEDGE.md](KNOWLEDGE.md) | Mimari değişmezler (ADR) ve tuzaklar (GOTCHA) |
+| [TASKS.md](TASKS.md) | Aktif sprint, backlog, tamamlananlar |
+| [AGENTS.md](AGENTS.md) | Ajan kuralları, doğrulama komutları |
+| [LICENSE](LICENSE) | GPL-3.0 |
 
 ## Lisans
 
