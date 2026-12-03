@@ -1,58 +1,110 @@
 # GraviTUI
 
-**sıfır pip bağımlılıklı**, 24-bit TrueColor destekli evrensel
-Pure Python 3 TUI çerçevesi. Windows Terminal'de (VT100 + UTF-8) birinci sınıf çalışır.
+> **Zero-dependency, 24-bit TrueColor Pure Python 3 TUI framework with flicker-free diff rendering, Flexbox layout, software 3D rasterization, and an interactive app hub.**
 
-- **Diff tabanlı çizim:** `DiffWriter` yalnızca değişen hücreleri imleç atlamalarıyla yazar (flicker-free, 60 FPS hedefi).
-- **Flexbox tarzı güçlü layout:** `Layout.split(area, dir, [Percentage, Length, Ratio, Min, Max, Fill])`.
-- **Widget seti:** Block, Paragraph (Span/Line, word wrap), ListWidget, TableWidget, Gauge, Tabs, Popup.
-- **Süper güçler:** `Canvas3D` (yazılım rasterizer, z-buffer, flat shading), `ParticleFX` (parçacık, shake, glitch), `TileMap` (katmanlar + BFS), `Tree` (katlanabilir ağaç), `ProceduralFlower` (prosedürel zambak), `CyberEye` (karakter matrisli siber göz), `BlackHole` (Interstellar Gargantua: Aurum paleti, merceklenme + foton halkası + Doppler + Kepler diski).
-- **Entegre Uygulamalar (`apps/`):** RPG Dice Roller (3D zarlar), Office Manager Tycoon (ofis simülasyonu), Monopoly (40 kare + 100k simülasyon).
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg?style=flat-square)](LICENSE)
+[![Python 3.9+](https://img.shields.io/badge/Python-3.9%2B%20(Zero%20Deps)-3776AB?style=flat-square&logo=python&logoColor=white)](gravitui/__init__.py)
+[![Terminal](https://img.shields.io/badge/Terminal-24--bit%20TrueColor-ff9f1c?style=flat-square)](gravitui/core)
 
-## 🚀 Hızlı Başlangıç & Merkezi Hub
+---
 
-Tüm uygulama ve örnekleri tek bir etkileşimli terminal menüsünden başlatmak için:
+## Preview
 
-```powershell
-python run_hub.py           # Etkileşimli TUI Launcher
-python run_hub.py monopoly  # Doğrudan Monopoly başlatır
-python run_hub.py dice      # Doğrudan RPG Dice başlatır
-python run_hub.py office    # Doğrudan Office Manager başlatır
-python run_hub.py blackhole # Interstellar Gargantua karadeliğini başlatır
-python run_hub.py stardew   # Stardew Valley TUI çiftçilik oyununu başlatır
+![GraviTUI Preview](screenshots/preview.png)
+
+## Features
+
+- **Diff-Based Rendering (`DiffWriter`):** Writes only changed terminal cells with cursor jumps for flicker-free, high-FPS updates.
+- **Flexbox-Style Layout (`Layout`):** Supports `VERTICAL` / `HORIZONTAL` splits with `Percentage`, `Length`, `Ratio`, `Min`, `Max`, and `Fill` constraints.
+- **Rich Widget Set (`gravitui/widgets/`):** `Block` (`ROUNDED`, `DOUBLE`), `Paragraph` (`Span`/`Line`, word wrap), `ListWidget`, `TableWidget`, `Gauge`, `Tabs`, `Popup`, `Modal`, `TextInput`, and `Scrollbar`.
+- **Visual Extensions (`gravitui/extensions/`):**
+  - `Canvas3D` — Software 3D rasterizer with Z-buffer, flat shading, and Euler/Quaternion transforms.
+  - `ParticleFX` — Particle systems, screen shake, and glitch effects.
+  - `TileMap` & `Tree` — Layered tile maps and collapsible tree views.
+  - `ProceduralFlower`, `CyberEye`, `Pennywise` — Procedural ASCII/TrueColor art & animation engines.
+  - `BlackHole` — Interstellar Gargantua simulation (Aurum palette, gravitational lensing, photon ring, Doppler beaming, Keplerian plasma disk).
+- **Zero External Dependencies:** Pure Python 3 standard library (`msvcrt`/`ctypes` on Windows VT100 + UTF-8).
+
+## Tech Stack
+
+- **Language:** Python 3.9+ (verified on Python 3.13)
+- **Dependencies:** None (100% Python standard library)
+- **Testing:** `unittest` (`tests/` — buffer, diff, layout, widgets, 3D canvas, extensions, and apps)
+
+## Installation & Quick Start
+
+```bash
+git clone https://github.com/halilogia/GraviTUI.git
+cd GraviTUI
+
+# Launch the interactive TUI Hub
+python run_hub.py
+
+# Or launch a specific app/demo directly
+python run_hub.py monopoly   # Monopoly + 100k Monte Carlo heatmap
+python run_hub.py dice       # 3D RPG Dice Roller (d4-d100)
+python run_hub.py office     # Office Manager Tycoon
+python run_hub.py stardew    # Stardew Valley TUI farming RPG
+python run_hub.py blackhole  # Interstellar Gargantua black hole
+python run_hub.py tree       # Claude Agent Tree TUI
 ```
 
-## 📋 Temel Örnekler & Uygulamalar
+On Windows, you can also run `run.bat`, `run.ps1`, or `Launch.exe`.
 
-| # | Yol | Açıklama |
-|---|-----|----------|
-| 1 | `apps/rpg_dice/main.py` | 3D çokyüzlü RPG zarları (d4-d100), Euler rotasyonu, DC kontrolleri |
-| 2 | `apps/office_manager/main.py` | 24-bit ofis haritası, çalışan durum makineleri ve ekonomi |
-| 3 | `apps/monopoly/main.py` | Klasik Monopoly oyunu + 100.000 oyunluk Monte Carlo ısı haritası |
-| 4 | `examples/05_procedural_flower.py` | 24-bit alt-piksel prosedürel zambak büyüme simülatörü |
-| 5 | `examples/06_cyber_eye.py` | ASCII kod matrisi tabanlı siber göz ve otonom bakış takibi |
-| 6 | `examples/02_3d_polyhedron.py` | Z-buffer yazılım rasterizer'ı ve 3D d20 dönme fiziği |
-| 7 | `examples/03_dashboard.py` | Canlı telemetri panosu ve flexbox layout |
-| 8 | `examples/07_interstellar_black_hole.py` | Gargantua karadeliği (Aurum Amber): merceklenme, ince foton halkası, Doppler ışınımı, akışkan Kepler plazması, Miller zaman oranı |
-| 10 | `apps/stardew_valley/main.py` | Çiftçilik RPG'si: 4 mevsim, ekinler, enerji, aletler, sevkiyat kutusu, Pierre'in mağazası, balıkçılık |
+### Running Tests
 
-## Gereksinimler
+```bash
+python -m unittest discover -s tests
+```
 
-Python 3.9+ (3.13 ile doğrulandı). Windows'ta `msvcrt`/`ctypes` (stdlib). Harici paket yok.
+## Included Apps & Examples
 
-## 📚 Core Docs
+| Type | Path | Description |
+| :--- | :--- | :--- |
+| App | `apps/rpg_dice/main.py` | 3D polyhedral RPG dice (`d4`–`d100`), Euler rotation, DC checks |
+| App | `apps/office_manager/main.py` | 24-bit office map, autonomous employee state machines, economy |
+| App | `apps/monopoly/main.py` | Classic Monopoly + 100,000-game Monte Carlo probability heatmap |
+| App | `apps/stardew_valley/main.py` | Farming RPG with 4 seasons, crops, tools, fishing, and JSON saves |
+| App | `apps/claude_agent_tree/main.py` | Antigravity / Claude Code task tree and subagent telemetry viewer |
+| Example | `examples/01_hello_gravitui.py` | Minimal GraviTUI hello world |
+| Example | `examples/02_3d_polyhedron.py` | Z-buffer software rasterizer & spinning 3D d20 |
+| Example | `examples/03_dashboard.py` | Live telemetry dashboard with Flexbox layout |
+| Example | `examples/04_office_mini.py` | Compact office simulation demo |
+| Example | `examples/05_procedural_flower.py` | Sub-pixel procedural lily growth simulator |
+| Example | `examples/06_cyber_eye.py` | Character-matrix cyber eye with autonomous gaze tracking |
+| Example | `examples/07_interstellar_black_hole.py` | Gargantua black hole with lensing, photon ring & Miller time ratio |
+| Example | `examples/08_pennywise.py` | Procedural character-matrix Pennywise portrait & red balloon |
 
-| Belge | İçerik |
-|-------|--------|
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Katmanlar, çizim hattı, temel tipler, layout çözücü |
-| [DESIGN.md](DESIGN.md) | Görsel anayasa: 24-bit palet, tipografi, spacing, radii, bileşen kuralları |
-| [ROADMAP.md](ROADMAP.md) | Sürüm kilometre taşları (v0.1 → v0.4) |
-| [CHANGELOG.md](CHANGELOG.md) | Keep a Changelog + SemVer kayıtları |
-| [KNOWLEDGE.md](KNOWLEDGE.md) | Mimari değişmezler (ADR) ve tuzaklar (GOTCHA) |
-| [TASKS.md](TASKS.md) | Aktif sprint, backlog, tamamlananlar |
-| [AGENTS.md](AGENTS.md) | Ajan kuralları, doğrulama komutları |
-| [LICENSE](LICENSE) | GPL-3.0 |
+## Project Structure
 
-## Lisans
+```text
+.
+├── run_hub.py          # Interactive TUI launcher for all apps & examples
+├── gravitui/
+│   ├── __init__.py     # Public framework exports
+│   ├── app.py          # Application loop abstraction
+│   ├── core/           # Color, Style, Cell, Buffer, DiffWriter, Terminal, input
+│   ├── layout/         # Rect, Constraint, Layout solver
+│   ├── widgets/        # Block, Paragraph, List, Table, Gauge, Tabs, Modal, Input
+│   └── extensions/     # Canvas3D, ParticleFX, TileMap, Tree, BlackHole, Eye, Flower, Pennywise
+├── apps/               # Full TUI applications & games
+├── examples/           # Focused demos and visual effects
+├── tests/              # Unit & integration test suite
+└── LICENSE             # GNU General Public License v3.0
+```
 
-GPL-3.0 — bkz. [LICENSE](LICENSE).
+## Documentation
+
+| Document | Description |
+| :--- | :--- |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Layers, rendering pipeline, core types, and layout solver |
+| [DESIGN.md](DESIGN.md) | Visual constitution: 24-bit palette, typography, spacing, components |
+| [ROADMAP.md](ROADMAP.md) | Release milestones (`v0.1` → `v0.4`) |
+| [CHANGELOG.md](CHANGELOG.md) | Keep a Changelog + SemVer records |
+| [KNOWLEDGE.md](KNOWLEDGE.md) | Architectural invariants (ADR) and gotchas |
+| [TASKS.md](TASKS.md) | Active sprint, backlog, and completed items |
+| [AGENTS.md](AGENTS.md) | Agent rules and verification commands |
+
+## License
+
+This project is licensed under the **GNU General Public License v3.0 (GPL-3.0)** — see [LICENSE](LICENSE) for details.
