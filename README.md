@@ -2,6 +2,7 @@
 
 > **Zero-dependency, 24-bit TrueColor Pure Python 3 TUI framework with flicker-free diff rendering, Flexbox layout, software 3D rasterization, and an interactive app hub.**
 
+[![Release](https://img.shields.io/badge/Release-v1.0.0-success.svg?style=flat-square&logo=github)](https://github.com/halilogia/GraviTUI/releases/tag/v1.0.0)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg?style=flat-square)](LICENSE)
 [![Python 3.9+](https://img.shields.io/badge/Python-3.9%2B%20(Zero%20Deps)-3776AB?style=flat-square&logo=python&logoColor=white)](gravitui/__init__.py)
 [![Terminal](https://img.shields.io/badge/Terminal-24--bit%20TrueColor-ff9f1c?style=flat-square)](gravitui/core)
