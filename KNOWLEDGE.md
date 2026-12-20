@@ -116,8 +116,8 @@ python run_hub.py                           # etkileşimli launcher
 python run_hub.py blackhole                 # tek uygulama
 ```
 
-CI (`.github/workflows/ci.yml`): `py_compile` + GravityGuard secret taraması (`sk-ant-`, `ghp_`,
-`AKIA...`). `ci-autofix.yml` yalnızca PR açar, varsayılan dala push etmez, test atlayamaz.
+CI (`.github/workflows/ci.yml`): `py_compile` + GravityGuard secret taraması (Anthropic API anahtarı,
+GitHub PAT ve AWS access key önekleri). `ci-autofix.yml` yalnızca PR açar, varsayılan dala push etmez, test atlayamaz.
 
 ## 4. Değişiklik kontrol listesi
 
