@@ -6,3 +6,4 @@ from .gauge import Gauge
 from .tabs import Tabs
 from .modal import Popup, Modal
 from .input_scroll import TextInput, TextInputState, Scrollbar
+from .charts import Sparkline, BarChart, LineChart

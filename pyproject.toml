@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gravitui"
+version = "1.0.0"
+description = "Zero-dependency, 24-bit TrueColor Pure Python 3 TUI framework with diff rendering, Flexbox layout, Canvas3D, charts, and an interactive app hub."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { file = "LICENSE" }
+dependencies = []
+
+[project.scripts]
+gravitui = "run_hub:main"
+
+[tool.setuptools]
+py-modules = ["run_hub"]
+
+[tool.setuptools.packages.find]
+include = ["gravitui*", "apps*"]
