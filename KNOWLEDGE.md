@@ -36,7 +36,7 @@ hem `__init__.py`'ye eklenir; aksi halde örnekler `from gravitui import ...` ya
 
 ### [ADR-07] Matematik ile render ayrı dosyada
 Ağır görsel uzantılarda hesap saf modüle taşınır: `black_hole_math.py`, `black_hole_palette.py`,
-`black_hole_plasma.py`, `eye_math.py`, `flower_math.py`. Sebep: dosya başına 400 satır hedefi +
+`black_hole_plasma.py`, `eye_math.py`, `flower_math.py`. Sebep: SRP (tek sorumluluk) +
 saf fonksiyonların terminal olmadan test edilebilmesi (`test_black_hole*`, `test_eye`, `test_flower`).
 
 ### [ADR-08] Uygulama motoru terminalden bağımsız
@@ -44,7 +44,7 @@ saf fonksiyonların terminal olmadan test edilebilmesi (`test_black_hole*`, `tes
 çizer. Sebep: `tests/test_apps.py` ve `apps/stardew_valley/test_stardew*.py` headless çalışır.
 
 ### [ADR-09] Dosya boyu ve doküman bütçesi
-Kaynak dosya hedefi ≤400 satır (aşılırsa modüle böl), kök dokümanlar ≤200 satır.
+Kaynak dosyalarda sabit satır sınırı yoktur; SRP (1 dosya, 1 görev) esastır. Kök dokümanlar ≤200 satır.
 Büyük sınıflar `black_hole` örneğinde olduğu gibi palet/plazma/matematik olarak ayrıştırılır.
 
 ### [ADR-10] Türkçe metin, İngilizce tanımlayıcı
@@ -130,5 +130,5 @@ GitHub PAT ve AWS access key önekleri). `ci-autofix.yml` yalnızca PR açar, va
 1. Davranış değiştiyse headless test ekle; testler yeşil olmadan commit yok.
 2. Görünür özellik → `CHANGELOG.md` `[Unreleased]`.
 3. Yeni public sınıf → `gravitui/__init__.py`.
-4. Dosya 400 satırı geçiyorsa sorumluluğa göre böl (`_math`/`_palette` deseni).
+4. Dosya birden fazla sorumluluk taşıyorsa SRP'ye göre böl (`_math`/`_palette` deseni).
 5. Bu dosyaya yeni kural/tuzak eklerken `ADR-xx` / `GOTCHA-xx` numarası ver ve kanıtını yaz.

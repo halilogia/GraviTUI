@@ -14,7 +14,7 @@ Windows Terminal birincil hedeftir; POSIX geri dönüşü korunur.
 
 ## Çalışma kuralları
 - Her davranış değişikliği için headless test ekle; `python -m unittest discover -s tests -t .` yeşil olmadan commit yok.
-- Dosya başına hedef <= 400 satır; core dokümanlar <= 200 satır.
+- Sabit satır sınırı yok; SRP ilkesi esastır (1 dosya, 1 görev). Core dokümanlar <= 200 satır.
 - Cerrahi düzenleme: yalnızca değişen blokları güncelle, yorumları koru.
 - Görünür özellik eklenince `CHANGELOG.md` `[Unreleased]` bölümünü güncelle.
 - Kullanıcı arayüzü metinleri ve dokümanlar Türkçe, kod tanımlayıcıları İngilizce.
