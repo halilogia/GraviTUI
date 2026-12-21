@@ -189,6 +189,27 @@ def main():
             with redirect_stdout(io.StringIO()):
                 self.assertFalse(run_hub.run_target(item_exit1))
 
+    def test_disk_then_guard_no_scanner_collision(self):
+        from unittest.mock import patch
+
+        items_by_id = {it["id"]: it for it in run_hub.ITEMS}
+        disk_item = items_by_id["disk"]
+        guard_item = items_by_id["guard"]
+        called = []
+
+        def fake_invoke(module, path):
+            called.append(module.__name__)
+            return True
+
+        with patch.object(run_hub, "_invoke_entrypoint", side_effect=fake_invoke):
+            with redirect_stdout(io.StringIO()):
+                self.assertTrue(run_hub.run_target(disk_item))
+                self.assertNotIn("scanner", sys.modules)
+                self.assertTrue(run_hub.run_target(guard_item))
+                self.assertNotIn("scanner", sys.modules)
+
+        self.assertEqual(called, ["apps.github_disk.main", "apps.repo_guard.main"])
+
     def test_items_all_exist_on_disk(self):
         self.assertGreater(len(run_hub.ITEMS), 0)
         for it in run_hub.ITEMS:

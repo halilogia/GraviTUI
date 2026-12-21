@@ -33,6 +33,7 @@ class App:
             if parsed is not None and self.on_mouse is not None:
                 event, x, y = parsed
                 return bool(self.on_mouse(event, x, y))
+            return False
         return bool(self.on_key(key)) if self.on_key else False
 
     def run(self) -> None:

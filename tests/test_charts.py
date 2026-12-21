@@ -261,6 +261,41 @@ class TestLineChart(unittest.TestCase):
                 if not area.contains(x, y):
                     self.assertEqual(buf.get(x, y).char, " ")
 
+    def test_non_finite_values_are_skipped(self):
+        # Mixed NaN / inf / -inf scalars still plot valid points cleanly
+        buf1 = Buffer(8, 4)
+        LineChart([0.0, float("nan"), float("inf"), float("-inf"), 10.0]).render(
+            Rect(0, 0, 8, 4), buf1
+        )
+        self.assertGreater(
+            sum(1 for row in buf1.cells for c in row if _is_braille(c.char)), 0
+        )
+
+        # Tuple points with non-finite x or y are skipped without crashing
+        buf2 = Buffer(6, 4)
+        LineChart(
+            [(float("nan"), 1.0), (1.0, float("inf")), (2.0, float("-inf")), (3.0, 5.0)]
+        ).render(Rect(0, 0, 6, 4), buf2)
+        self.assertEqual(
+            sum(1 for row in buf2.cells for c in row if _is_braille(c.char)), 1
+        )
+
+        # All non-finite renders nothing without raising
+        buf3 = Buffer(6, 4)
+        LineChart([float("nan"), float("inf"), float("-inf")]).render(
+            Rect(0, 0, 6, 4), buf3
+        )
+        self.assertTrue(all(c.char == " " for row in buf3.cells for c in row))
+
+        # Non-finite y_bounds falls back to finite data bounds
+        buf4 = Buffer(6, 4)
+        LineChart([0.0, 5.0, 10.0], y_bounds=(float("-inf"), float("nan"))).render(
+            Rect(0, 0, 6, 4), buf4
+        )
+        self.assertGreater(
+            sum(1 for row in buf4.cells for c in row if _is_braille(c.char)), 0
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

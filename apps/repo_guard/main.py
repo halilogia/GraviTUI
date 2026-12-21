@@ -157,8 +157,7 @@ class RepoGuardApp:
 
     def _visible_reports(self) -> List[RepoReport]:
         mode = FILTERS[self.filter_idx]
-        vis = [r for r in self.reports if mode == "ALL" or _filter_findings(r.findings, mode)]
-        return vis if vis else self.reports
+        return [r for r in self.reports if mode == "ALL" or _filter_findings(r.findings, mode)]
 
     def on_key(self, key: str) -> bool:
         if key in ("q", "Q", "ctrl+c"):
@@ -186,9 +185,13 @@ class RepoGuardApp:
             self.start_scan()
         elif key in ("e", "E") and self.reports:
             out = Path.cwd() / "repoguard-report.md"
-            export_markdown(self.reports, out)
-            self.status_msg = f"Rapor kaydedildi: {out.name}"
-            self.status_color = C_GREEN
+            try:
+                export_markdown(self.reports, out)
+                self.status_msg = f"Rapor kaydedildi: {out.name}"
+                self.status_color = C_GREEN
+            except OSError as exc:
+                self.status_msg = f"Rapor kaydedilemedi: {exc}"
+                self.status_color = C_RED
         return False
 
     def draw(self, buf: Buffer, _dt: float) -> None:

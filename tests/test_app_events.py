@@ -95,13 +95,12 @@ class TestAppEvents(unittest.TestCase):
         self.assertTrue(app.dispatch_event("\x1b[<2;3;4M"))
         self.assertEqual(mouse_events[-1], ("mouse:right", 2, 3))
 
-    def test_dispatch_unparsed_or_unhandled_mouse_falls_back_to_on_key(self):
+    def test_dispatch_unparsed_or_unhandled_mouse_ignored_not_leaked_to_on_key(self):
         keys = []
         app_no_mouse = App(lambda buf, dt: None, on_key=lambda k: keys.append(k) or False)
         self.assertFalse(app_no_mouse.dispatch_event("\x1b[<0;12;5M"))
-        self.assertEqual(keys, ["\x1b[<0;12;5M"])
+        self.assertEqual(keys, [])
 
-        keys.clear()
         mouse_events = []
         app_with_mouse = App(
             lambda buf, dt: None,
@@ -110,7 +109,7 @@ class TestAppEvents(unittest.TestCase):
         )
         self.assertFalse(app_with_mouse.dispatch_event("\x1b[<bad"))
         self.assertEqual(mouse_events, [])
-        self.assertEqual(keys, ["\x1b[<bad"])
+        self.assertEqual(keys, [])
 
     def test_run_on_resize_and_mouse_flag(self):
         resizes = []

@@ -185,27 +185,48 @@ def _invoke_entrypoint(module, path):
     return True
 
 
+def _resolve_module_name(item, path: str) -> tuple[str, bool]:
+    """apps/<pkg>/main.py icin gercek paket adini dondurur; yoksa gecici ad uretir."""
+    apps_dir = os.path.normcase(os.path.join(ROOT_DIR, "apps"))
+    parent_dir = os.path.dirname(path)
+    if (
+        os.path.basename(path) == "main.py"
+        and os.path.normcase(os.path.dirname(parent_dir)) == apps_dir
+        and os.path.isfile(os.path.join(parent_dir, "__init__.py"))
+    ):
+        pkg_name = os.path.basename(parent_dir)
+        return f"apps.{pkg_name}.main", True
+    return f"_gravitui_hub_{item.get('id', 'app')}", False
+
+
 def run_in_process(item) -> bool:
     """Hedef uygulamayi ayni Python sureci icinde calistirir ve ortami geri yukler."""
     path = os.path.abspath(item["path"])
     target_cwd = os.path.abspath(item["cwd"]) if item.get("cwd") else os.path.dirname(path)
     target_dir = os.path.dirname(path)
-    mod_name = f"_gravitui_hub_{item.get('id', 'app')}"
+    mod_name, is_pkg_mod = _resolve_module_name(item, path)
 
     orig_cwd = os.getcwd()
     orig_sys_path = list(sys.path)
     orig_sys_argv = list(sys.argv)
+    pre_modules = set(sys.modules.keys())
     had_prev_mod = mod_name in sys.modules
     prev_mod = sys.modules.get(mod_name)
 
     try:
         if target_cwd and os.path.isdir(target_cwd):
             os.chdir(target_cwd)
-        if target_dir and target_dir not in sys.path:
+        if ROOT_DIR not in sys.path:
+            sys.path.insert(0, ROOT_DIR)
+        if not is_pkg_mod and target_dir and target_dir not in sys.path:
             sys.path.insert(0, target_dir)
-        if target_cwd and target_cwd not in sys.path:
+        if not is_pkg_mod and target_cwd and target_cwd not in sys.path:
             sys.path.insert(0, target_cwd)
         sys.argv = [path]
+
+        if is_pkg_mod:
+            pkg_name = mod_name.rsplit(".", 1)[0]
+            importlib.import_module(pkg_name)
 
         spec = importlib.util.spec_from_file_location(mod_name, path)
         if spec is None or spec.loader is None:
@@ -221,6 +242,9 @@ def run_in_process(item) -> bool:
     except SystemExit as e:
         return e.code in (None, 0)
     finally:
+        for name in list(sys.modules.keys()):
+            if name not in pre_modules and name != "gravitui" and not name.startswith("gravitui."):
+                sys.modules.pop(name, None)
         if had_prev_mod:
             sys.modules[mod_name] = prev_mod
         else:

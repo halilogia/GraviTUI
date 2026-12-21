@@ -1,6 +1,7 @@
 """Charts: Sparkline, BarChart ve LineChart (sifir bagimlilik, Unicode/Braille)."""
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence as SequenceABC
 from typing import List, Optional, Sequence, Tuple, Union
 
@@ -231,9 +232,13 @@ class LineChart(Widget):
         for i, item in enumerate(self.data):
             if isinstance(item, SequenceABC) and not isinstance(item, (str, bytes)):
                 if len(item) >= 2:
-                    points.append((float(item[0]), float(item[1])))
+                    px, py = float(item[0]), float(item[1])
+                    if math.isfinite(px) and math.isfinite(py):
+                        points.append((px, py))
             else:
-                points.append((float(i), float(item)))
+                py = float(item)
+                if math.isfinite(py):
+                    points.append((float(i), py))
         return points
 
     def render(self, area: Rect, buf: Buffer) -> None:
@@ -256,7 +261,11 @@ class LineChart(Widget):
         ys = [p[1] for p in points]
         x_min, x_max = min(xs), max(xs)
         if self.y_bounds is not None:
-            y_min, y_max = float(self.y_bounds[0]), float(self.y_bounds[1])
+            yb0, yb1 = float(self.y_bounds[0]), float(self.y_bounds[1])
+            if math.isfinite(yb0) and math.isfinite(yb1):
+                y_min, y_max = yb0, yb1
+            else:
+                y_min, y_max = min(ys), max(ys)
         else:
             y_min, y_max = min(ys), max(ys)
 

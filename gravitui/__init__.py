@@ -20,4 +20,4 @@ from .extensions import (Canvas3D, Mesh3D, Face, Vector3, Matrix4, Quaternion, P
                          plasma_flow)
 from .app import App
 
-__version__ = "0.1.0"
+__version__ = "1.0.0"
