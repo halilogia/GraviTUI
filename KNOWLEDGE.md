@@ -17,7 +17,7 @@ Kanıt: `README.md` Gereksinimler, `gravitui/core/terminal.py`.
 
 ### [ADR-03] Widget'lar yalnızca `Buffer`'a yazar
 Widget `render` içinde stdout'a, `print`'e veya terminal nesnesine dokunulmaz.
-Sebep: `tests/` gerçek terminal olmadan (headless) çalışır; 219 test 1.6 sn'de biter.
+Sebep: `tests/` gerçek terminal olmadan (headless) çalışır; 288 test ~2.1 sn'de biter.
 stdout'a yazan tek yer `Terminal` ve `DiffWriter.flush`.
 
 ### [ADR-04] Diff tabanlı tek yazma
@@ -104,15 +104,21 @@ Git Bash'te Türkçe/tırnaklı çok satırlı heredoc ayrıştırma hatası ver
 oluşturmak güvenlidir. PowerShell çıktısında Türkçe bozulursa bu dosya kodlaması değil konsol
 kod sayfası sorunudur — dosyayı UTF-8 okuma aracıyla doğrula.
 
-### [GOTCHA-13] 60 FPS bir hedeftir, ölçülmüş değer değildir
-`App` döngüsü 60 FPS hedefler ve diff ile yazımı azaltır; gerçek Windows Terminal ölçümü henüz
-yapılmadı (bkz. [TASKS.md](TASKS.md)). "60 FPS çalışıyor" iddiası kanıtsızdır.
+### [GOTCHA-13] 60 FPS bir hedeftir, gerçek terminal ölçümü ayrıdır
+`App` döngüsü 60 FPS hedefler ve `DiffWriter` ile yazımı azaltır. Headless `Buffer` + `DiffWriter`
+performansı `tools/bench_diff.py` ile `io.StringIO` üzerinde tekrarlanabilir şekilde ölçülür
+(Windows 11, Python 3.13.14 — `120x36` seyrek diff: `2,382.5 FPS`, `0.420 ms/kare`, `81.0 B/kare`;
+değişmeyen kare: `0.0 B/kare`; tam çizim: `104.8 FPS`, `9.543 ms/kare`; grafikler: `234.9 FPS`, `4.257 ms/kare`;
+`160x50` tam çizim: `56.1 FPS`, `17.815 ms/kare`).
+Ancak bu sayılar ConPTY/Windows Terminal I/O gecikmesini içermez; gerçek terminalde "60 FPS çalışıyor"
+iddiası ayrı bir ConPTY ölçümü olmadan kanıtsızdır.
 
 ## 3. Doğrulama
 
 ```powershell
-python -m unittest discover -s tests -t .   # 219 test, ~1.6 sn, OK
-python run_hub.py                           # etkileşimli launcher
+python -m unittest discover -s tests -t .   # 288 test, ~2.1 sn, OK
+python tools/bench_diff.py                  # headless Buffer + DiffWriter benchmark
+python run_hub.py                           # etkileşimli tek süreçli launcher
 python run_hub.py blackhole                 # tek uygulama
 ```
 

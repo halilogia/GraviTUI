@@ -17,7 +17,7 @@
 
 - **Diff-Based Rendering (`DiffWriter`):** Writes only changed terminal cells with cursor jumps for flicker-free, high-FPS updates.
 - **Flexbox-Style Layout (`Layout`):** Supports `VERTICAL` / `HORIZONTAL` splits with `Percentage`, `Length`, `Ratio`, `Min`, `Max`, and `Fill` constraints.
-- **Rich Widget Set (`gravitui/widgets/`):** `Block` (`ROUNDED`, `DOUBLE`), `Paragraph` (`Span`/`Line`, word wrap), `ListWidget`, `TableWidget`, `Gauge`, `Tabs`, `Popup`, `Modal`, `TextInput`, and `Scrollbar`.
+- **Rich Widget Set (`gravitui/widgets/`):** `Block` (`ROUNDED`, `DOUBLE`), `Paragraph` (`Span`/`Line`, word wrap), `ListWidget`, `TableWidget`, `Gauge`, `Tabs`, `Popup`, `Modal`, `TextInput`, `Scrollbar`, `Sparkline`, `BarChart`, and `LineChart` (2×4 Braille sub-pixel canvas).
 - **Visual Extensions (`gravitui/extensions/`):**
   - `Canvas3D` — Software 3D rasterizer with Z-buffer, flat shading, and Euler/Quaternion transforms.
   - `ParticleFX` — Particle systems, screen shake, and glitch effects.
@@ -38,7 +38,11 @@
 git clone https://github.com/halilogia/GraviTUI.git
 cd GraviTUI
 
-# Launch the interactive TUI Hub
+# Optional: editable install exposing the `gravitui` CLI command (zero deps)
+pip install -e .
+gravitui
+
+# Or run the single-process in-process TUI Hub directly
 python run_hub.py
 
 # Or launch a specific app/demo directly
@@ -46,8 +50,10 @@ python run_hub.py monopoly   # Monopoly + 100k Monte Carlo heatmap
 python run_hub.py dice       # 3D RPG Dice Roller (d4-d100)
 python run_hub.py office     # Office Manager Tycoon
 python run_hub.py stardew    # Stardew Valley TUI farming RPG
-python run_hub.py blackhole  # Interstellar Gargantua black hole
 python run_hub.py tree       # Claude Agent Tree TUI
+python run_hub.py disk       # GitHub Disk Analyzer (Recycle Bin-safe cleanup)
+python run_hub.py guard      # RepoGuard Scanner (secret/PII/hygiene)
+python run_hub.py blackhole  # Interstellar Gargantua black hole
 ```
 
 On Windows, you can also run `run.bat`, `run.ps1`, or `Launch.exe`.
@@ -67,6 +73,8 @@ python -m unittest discover -s tests
 | App | `apps/monopoly/main.py` | Classic Monopoly + 100,000-game Monte Carlo probability heatmap |
 | App | `apps/stardew_valley/main.py` | Farming RPG with 4 seasons, crops, tools, fishing, and JSON saves |
 | App | `apps/claude_agent_tree/main.py` | Antigravity / Claude Code task tree and subagent telemetry viewer |
+| App | `apps/github_disk/main.py` | Disk usage analyzer (GB) and Recycle Bin-safe junk folder cleanup |
+| App | `apps/repo_guard/main.py` | Secret, PII, and repository hygiene scanner with git history checks |
 | Example | `examples/01_hello_gravitui.py` | Minimal GraviTUI hello world |
 | Example | `examples/02_3d_polyhedron.py` | Z-buffer software rasterizer & spinning 3D d20 |
 | Example | `examples/03_dashboard.py` | Live telemetry dashboard with Flexbox layout |
@@ -86,8 +94,9 @@ python -m unittest discover -s tests
 │   ├── app.py          # Application loop abstraction
 │   ├── core/           # Color, Style, Cell, Buffer, DiffWriter, Terminal, input
 │   ├── layout/         # Rect, Constraint, Layout solver
-│   ├── widgets/        # Block, Paragraph, List, Table, Gauge, Tabs, Modal, Input
+│   ├── widgets/        # Block, Paragraph, List, Table, Gauge, Tabs, Modal, Input, Charts
 │   └── extensions/     # Canvas3D, ParticleFX, TileMap, Tree, BlackHole, Eye, Flower, Pennywise
+├── pyproject.toml      # Zero-dependency PEP 621 package (`gravitui` CLI)
 ├── apps/               # Full TUI applications & games
 ├── examples/           # Focused demos and visual effects
 ├── tests/              # Unit & integration test suite
