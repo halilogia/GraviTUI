@@ -117,6 +117,7 @@ class GitHubDiskApp:
         self.filter_active = False
 
         # Tarama durumu
+        self._lock = threading.Lock()
         self.scanning = False
         self.scan_done = 0
         self.scan_total = 0
@@ -133,27 +134,37 @@ class GitHubDiskApp:
             self.start_scan()
 
     def start_scan(self) -> None:
-        if self.scanning:
-            return
-        self.scanning = True
-        self.scan_done = 0
-        self.scan_total = 0
-        self.scan_label = str(self.target_path)
-        self._cancel_event = threading.Event()
-        self.status_msg = f"Taraniyor: {self.target_path}"
-        self.status_color = C_CYAN
+        with self._lock:
+            if self.scanning:
+                return
+            self.scanning = True
+            self.scan_done = 0
+            self.scan_total = 0
+            self.scan_label = str(self.target_path)
+            cancel_ev = threading.Event()
+            self._cancel_event = cancel_ev
+            self.status_msg = f"Taraniyor: {self.target_path}"
+            self.status_color = C_CYAN
 
         def on_prog(done: int, total: int, name: str) -> None:
-            self.scan_done = done
-            self.scan_total = total
-            self.scan_label = name
+            with self._lock:
+                self.scan_done = done
+                self.scan_total = total
+                self.scan_label = name
 
         def worker() -> None:
-            res = scan_directory(
-                self.target_path,
-                cancel_event=self._cancel_event,
-                on_progress=on_prog,
-            )
+            try:
+                res = scan_directory(
+                    self.target_path,
+                    cancel_event=cancel_ev,
+                    on_progress=on_prog,
+                )
+            except Exception as exc:
+                with self._lock:
+                    self.scanning = False
+                    self.status_msg = f"Tarama hatasi: {exc}"
+                    self.status_color = C_RED
+                return
             self.apply_result(res)
 
         self._scan_thread = threading.Thread(target=worker, daemon=True)
@@ -161,23 +172,24 @@ class GitHubDiskApp:
 
     def apply_result(self, res: ScanResult) -> None:
         """Tarama sonucunu atomik olarak uygular (headless testte de kullanilir)."""
-        self.result = res
-        self.current_node = res.root
-        self.scanning = False
-        self.selected_junk.clear()
-        for st in self.list_states:
-            st.selected = 0
-            st.offset = 0
-        if res.cancelled:
-            self.status_msg = f"Tarama iptal edildi ({res.duration_seconds:.1f} sn)."
-            self.status_color = C_YELLOW
-        else:
-            junk_bytes = sum(j.size_bytes for j in res.junk_entries)
-            self.status_msg = (
-                f"Tamamlandi ({res.duration_seconds:.1f} sn) — "
-                f"{len(res.junk_entries)} gereksiz klasor ({format_gb(junk_bytes)})"
-            )
-            self.status_color = C_GREEN
+        with self._lock:
+            self.result = res
+            self.current_node = res.root
+            self.scanning = False
+            self.selected_junk.clear()
+            for st in self.list_states:
+                st.selected = 0
+                st.offset = 0
+            if res.cancelled:
+                self.status_msg = f"Tarama iptal edildi ({res.duration_seconds:.1f} sn)."
+                self.status_color = C_YELLOW
+            else:
+                junk_bytes = sum(j.size_bytes for j in res.junk_entries)
+                self.status_msg = (
+                    f"Tamamlandi ({res.duration_seconds:.1f} sn) — "
+                    f"{len(res.junk_entries)} gereksiz klasor ({format_gb(junk_bytes)})"
+                )
+                self.status_color = C_GREEN
 
     def _query(self) -> str:
         return self.filter_state.text.strip()

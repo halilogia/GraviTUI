@@ -110,6 +110,7 @@ class RepoGuardApp:
         self.status_msg = "Hazir."
         self.status_color = C_MUTED
 
+        self._lock = threading.Lock()
         self.scanning = False
         self.scan_done = 0
         self.scan_total = 0
@@ -119,41 +120,51 @@ class RepoGuardApp:
             self.start_scan()
 
     def start_scan(self) -> None:
-        if self.scanning:
-            return
-        self.scanning = True
-        self.scan_done = 0
-        self.scan_total = 0
-        self.scan_name = ""
-        self.status_msg = f"Taraniyor (history={'ON' if self.include_history else 'OFF'})..."
-        self.status_color = C_CYAN
+        with self._lock:
+            if self.scanning:
+                return
+            self.scanning = True
+            self.scan_done = 0
+            self.scan_total = 0
+            self.scan_name = ""
+            self.status_msg = f"Taraniyor (history={'ON' if self.include_history else 'OFF'})..."
+            self.status_color = C_CYAN
 
         def on_prog(done: int, total: int, rep: RepoReport) -> None:
-            self.scan_done = done
-            self.scan_total = total
-            self.scan_name = rep.name
+            with self._lock:
+                self.scan_done = done
+                self.scan_total = total
+                self.scan_name = rep.name
 
         def worker() -> None:
-            reps = scan_all(
-                self.root,
-                include_history=self.include_history,
-                extra_names=self.extra_names,
-                on_progress=on_prog,
-            )
+            try:
+                reps = scan_all(
+                    self.root,
+                    include_history=self.include_history,
+                    extra_names=self.extra_names,
+                    on_progress=on_prog,
+                )
+            except Exception as exc:
+                with self._lock:
+                    self.scanning = False
+                    self.status_msg = f"Tarama hatasi: {exc}"
+                    self.status_color = C_RED
+                return
             self.apply_reports(reps)
 
         threading.Thread(target=worker, daemon=True).start()
 
     def apply_reports(self, reps: List[RepoReport]) -> None:
-        self.reports = reps
-        self.scanning = False
-        self.list_state.selected = 0
-        self.list_state.offset = 0
-        self.detail_scroll = 0
         crit = sum(1 for r in reps if r.status == "CRIT")
         warn = sum(1 for r in reps if r.status == "WARN")
-        self.status_msg = f"{len(reps)} repo tarandi | CRIT:{crit} WARN:{warn}"
-        self.status_color = C_RED if crit else (C_YELLOW if warn else C_GREEN)
+        with self._lock:
+            self.reports = reps
+            self.scanning = False
+            self.list_state.selected = 0
+            self.list_state.offset = 0
+            self.detail_scroll = 0
+            self.status_msg = f"{len(reps)} repo tarandi | CRIT:{crit} WARN:{warn}"
+            self.status_color = C_RED if crit else (C_YELLOW if warn else C_GREEN)
 
     def _visible_reports(self) -> List[RepoReport]:
         mode = FILTERS[self.filter_idx]

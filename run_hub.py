@@ -257,9 +257,13 @@ def run_in_process(item) -> bool:
             pass
 
 
+from gravitui.core.terminal import CURSOR_SHOW
+
+
 def run_target(item) -> bool:
     """Hedef uygulamayi mevcut terminalde tek surecte calistirir ve bitince geri doner."""
-    print(f"\033[2J\033[H\033[?25hBaslatiliyor: {item['title']} ...\n")
+    sys.stdout.write(f"\x1b[2J\x1b[H{CURSOR_SHOW}Baslatiliyor: {item['title']} ...\n")
+    sys.stdout.flush()
     try:
         return bool(run_in_process(item))
     except KeyboardInterrupt:
@@ -459,7 +463,7 @@ def main():
             )
             help_block.render(rows[2], buf)
             inner_help = help_block.inner(rows[2])
-            help_text = " [↑/↓/W/S] Menude Gezin   [ENTER/Bosluk] Calistir   [1-9/0/-] Hizli Baslat   [Q/Esc] Cikis"
+            help_text = " [↑/↓/W/S] Menude Gezin   [ENTER/Bosluk] Calistir   [1-9/0/-/=/]] Hizli Baslat   [Q/Esc] Cikis"
             Paragraph(help_text, Style(fg=COLOR_TEXT, bg=COLOR_PANEL), align=CENTER).render(inner_help, buf)
 
             # 3. Aninda Ekrana Bas (0ms gecikmeli cizim)
@@ -480,14 +484,10 @@ def main():
                     run_target(ITEMS[selected_idx])
                     term.enter()
                     writer.invalidate()
-                elif len(k_low) == 1 and k_low in "1234567890-":
-                    # Hizli tuslar: 1-9 -> 1-9. ogeler, 0 -> 10. oge, - -> 11. oge
-                    if k_low == "0":
-                        target_idx = 9
-                    elif k_low == "-":
-                        target_idx = 10
-                    else:
-                        target_idx = int(k_low) - 1
+                elif len(k_low) == 1 and k_low in "1234567890-=]":
+                    # Hizli tuslar: 1-9 -> 1-9, 0 -> 10, - -> 11, = -> 12, ] -> 13
+                    quick_map = {"0": 9, "-": 10, "=": 11, "]": 12}
+                    target_idx = quick_map[k_low] if k_low in quick_map else int(k_low) - 1
                     if 0 <= target_idx < len(ITEMS):
                         selected_idx = target_idx
                         term.leave()
