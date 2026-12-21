@@ -3,14 +3,16 @@ import os
 import re
 import sys
 
+_ROOT_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+if _ROOT_DIR not in sys.path:
+    sys.path.insert(0, _ROOT_DIR)
+
+from gravitui import enable_windows_vt
+
 ESC = "\x1b"
 RESET = f"{ESC}[0m"
 BOLD = f"{ESC}[1m"
 DIM = f"{ESC}[2m"
-HIDE_CURSOR = f"{ESC}[?25l"
-SHOW_CURSOR = f"{ESC}[?25h"
-ALT_SCREEN_ON = f"{ESC}[?1049h"
-ALT_SCREEN_OFF = f"{ESC}[?1049l"
 HOME = f"{ESC}[H"
 CLEAR = f"{ESC}[2J{ESC}[H"
 
@@ -125,22 +127,5 @@ def clip(s, width):
 
 
 def enable_vt():
-    """Windows konsolunda ANSI/VT işlemeyi açar ve stdout'u UTF-8 yapar."""
-    for stream in (sys.stdout, sys.stderr):
-        try:
-            stream.reconfigure(encoding="utf-8", errors="replace")
-        except (AttributeError, ValueError):
-            pass
-    if os.name != "nt":
-        return True
-    try:
-        import ctypes
-
-        kernel32 = ctypes.windll.kernel32
-        handle = kernel32.GetStdHandle(-11)  # STD_OUTPUT_HANDLE
-        mode = ctypes.c_uint32()
-        if not kernel32.GetConsoleMode(handle, ctypes.byref(mode)):
-            return False
-        return bool(kernel32.SetConsoleMode(handle, mode.value | 0x0004))
-    except Exception:
-        return False
+    """Windows konsolunda ANSI/VT işlemeyi GraviTUI üzerinden açar."""
+    return enable_windows_vt()

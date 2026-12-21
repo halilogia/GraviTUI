@@ -15,10 +15,13 @@ from monopoly_game import Game, NullUI
 from monte_carlo import DEFAULT_GAMES, run_simulation
 from board_data import TILES
 
-try:
-    import msvcrt
-except ImportError:  # Windows dışı: satır tabanlı yedek giriş
-    msvcrt = None
+_ROOT_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+if _ROOT_DIR not in sys.path:
+    sys.path.insert(0, _ROOT_DIR)
+
+from gravitui import Terminal, enable_windows_vt
+
+_SHARED_TERM: Terminal | None = None
 
 GOLD, GREEN, MUTED = (255, 215, 90), (120, 255, 200), R.MUTED
 MIN_COLS, MIN_ROWS = R.BOARD_W + 2, R.BOARD_H + 3
@@ -29,15 +32,18 @@ class QuitToMenu(Exception):
 
 
 def read_key():
-    """Tek tuş okur (küçük harfe çevrilmiş). ESC -> 'esc', Enter -> 'enter'."""
-    if msvcrt is None:
-        s = input().strip().lower()
-        return s[:1] or "enter"
-    ch = msvcrt.getwch()
-    if ch in ("\x00", "\xe0"):
-        msvcrt.getwch()
-        return "special"
-    return {"\r": "enter", "\x1b": "esc", " ": "space", "\x03": "esc"}.get(ch, ch.lower())
+    """Ortak GraviTUI Terminal uzerinden tek tus okur."""
+    term = _SHARED_TERM or Terminal()
+    while True:
+        k = term.poll_key()
+        if k is None:
+            time.sleep(0.01)
+            continue
+        if k == "ctrl+c":
+            return "esc"
+        if k in ("up", "down", "left", "right", "home", "end", "pageup", "pagedown", "delete", "insert"):
+            return "special"
+        return k.lower()
 
 
 def wait_keys(valid):
@@ -255,26 +261,26 @@ def main_loop():
 
 
 def cli_sim(games):
-    C.enable_vt()
+    enable_windows_vt()
     result = run_simulation(games)
     R.draw(R.heat_frame(result))
     print("\n".join(R.analysis_lines(result)))
 
 
 def main(argv):
+    global _SHARED_TERM
     if "--sim" in argv:
         i = argv.index("--sim")
         n = int(argv[i + 1]) if len(argv) > i + 1 and argv[i + 1].isdigit() else DEFAULT_GAMES
         return cli_sim(n)
-    C.enable_vt()
-    sys.stdout.write(C.ALT_SCREEN_ON + C.HIDE_CURSOR)
-    try:
-        main_loop()
-    except KeyboardInterrupt:
-        pass
-    finally:
-        sys.stdout.write(C.SHOW_CURSOR + C.ALT_SCREEN_OFF + C.RESET)
-        sys.stdout.flush()
+    term = Terminal()
+    _SHARED_TERM = term
+    with term:
+        try:
+            main_loop()
+        except KeyboardInterrupt:
+            pass
+    _SHARED_TERM = None
 
 
 if __name__ == "__main__":

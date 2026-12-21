@@ -3,8 +3,10 @@ Tek merkezden tum apps/ ve examples/ uygulamalarini 24-bit TrueColor arayuzle ca
 """
 from __future__ import annotations
 
+import importlib.util
+import inspect
 import os
-import subprocess
+import runpy
 import sys
 import time
 
@@ -67,11 +69,29 @@ ITEMS = [
         "cwd": os.path.join(ROOT_DIR, "apps", "claude_agent_tree"),
         "desc": "Antigravity/Claude Code gorev agaci, subagent hiyerarsisi ve oturum telemetrisi izleme."
     },
+    {
+        "id": "disk",
+        "num": "6",
+        "category": "apps",
+        "title": "🧹 GitHub Disk Analyzer",
+        "path": os.path.join(ROOT_DIR, "apps", "github_disk", "main.py"),
+        "cwd": ROOT_DIR,
+        "desc": "En buyuk klasorler (GB), gereksiz klasor temizligi (Cop Kutusu guvenli) — saf GraviTUI motoru."
+    },
+    {
+        "id": "guard",
+        "num": "7",
+        "category": "apps",
+        "title": "🛡 RepoGuard Scanner",
+        "path": os.path.join(ROOT_DIR, "apps", "repo_guard", "main.py"),
+        "cwd": ROOT_DIR,
+        "desc": "Secret, PII ve repo hijyeni tarayici (filtre, git gecmisi, Markdown rapor) — saf GraviTUI motoru."
+    },
 
-    # --- 6..11: DEMOLAR VE GORSEL EFEKTLER (examples/) ---
+    # --- 8..13: DEMOLAR VE GORSEL EFEKTLER (examples/) ---
     {
         "id": "pennywise",
-        "num": "6",
+        "num": "8",
         "category": "examples",
         "title": "🤡 Pennywise ASCII",
         "path": os.path.join(ROOT_DIR, "examples", "08_pennywise.py"),
@@ -80,7 +100,7 @@ ITEMS = [
     },
     {
         "id": "blackhole",
-        "num": "7",
+        "num": "9",
         "category": "examples",
         "title": "🕳️ Interstellar Black Hole",
         "path": os.path.join(ROOT_DIR, "examples", "07_interstellar_black_hole.py"),
@@ -89,7 +109,7 @@ ITEMS = [
     },
     {
         "id": "flower",
-        "num": "8",
+        "num": "10",
         "category": "examples",
         "title": "🌸 Procedural Lily Flower",
         "path": os.path.join(ROOT_DIR, "examples", "05_procedural_flower.py"),
@@ -98,7 +118,7 @@ ITEMS = [
     },
     {
         "id": "eye",
-        "num": "9",
+        "num": "11",
         "category": "examples",
         "title": "👁️ CyberEye Matrix",
         "path": os.path.join(ROOT_DIR, "examples", "06_cyber_eye.py"),
@@ -107,7 +127,7 @@ ITEMS = [
     },
     {
         "id": "3d",
-        "num": "10",
+        "num": "12",
         "category": "examples",
         "title": "💠 3D Polyhedrons Demo",
         "path": os.path.join(ROOT_DIR, "examples", "02_3d_polyhedron.py"),
@@ -116,7 +136,7 @@ ITEMS = [
     },
     {
         "id": "dashboard",
-        "num": "11",
+        "num": "13",
         "category": "examples",
         "title": "📊 Universal Dashboard",
         "path": os.path.join(ROOT_DIR, "examples", "03_dashboard.py"),
@@ -137,18 +157,97 @@ COLOR_GREEN = Color(90, 240, 150)
 COLOR_MAGENTA = Color(230, 90, 220)
 
 
-def run_target(item):
-    """Hedef uygulamayi mevcut terminalde calistirir ve bitince geri doner."""
-    cmd = [sys.executable, item["path"]]
+def _invoke_entrypoint(module, path):
+    """Modulun main()/run() giris noktasini cagirir; yoksa __main__ olarak calistirir."""
+    main_fn = getattr(module, "main", None)
+    if callable(main_fn):
+        sig = inspect.signature(main_fn)
+        required_pos = [
+            p for p in sig.parameters.values()
+            if p.kind in (
+                inspect.Parameter.POSITIONAL_ONLY,
+                inspect.Parameter.POSITIONAL_OR_KEYWORD,
+            )
+            and p.default is inspect.Parameter.empty
+        ]
+        if len(required_pos) == 1:
+            main_fn([])
+        else:
+            main_fn()
+        return True
+
+    run_fn = getattr(module, "run", None)
+    if callable(run_fn):
+        run_fn()
+        return True
+
+    runpy.run_path(path, run_name="__main__")
+    return True
+
+
+def run_in_process(item) -> bool:
+    """Hedef uygulamayi ayni Python sureci icinde calistirir ve ortami geri yukler."""
+    path = os.path.abspath(item["path"])
+    target_cwd = os.path.abspath(item["cwd"]) if item.get("cwd") else os.path.dirname(path)
+    target_dir = os.path.dirname(path)
+    mod_name = f"_gravitui_hub_{item.get('id', 'app')}"
+
+    orig_cwd = os.getcwd()
+    orig_sys_path = list(sys.path)
+    orig_sys_argv = list(sys.argv)
+    had_prev_mod = mod_name in sys.modules
+    prev_mod = sys.modules.get(mod_name)
+
+    try:
+        if target_cwd and os.path.isdir(target_cwd):
+            os.chdir(target_cwd)
+        if target_dir and target_dir not in sys.path:
+            sys.path.insert(0, target_dir)
+        if target_cwd and target_cwd not in sys.path:
+            sys.path.insert(0, target_cwd)
+        sys.argv = [path]
+
+        spec = importlib.util.spec_from_file_location(mod_name, path)
+        if spec is None or spec.loader is None:
+            runpy.run_path(path, run_name="__main__")
+            return True
+
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[mod_name] = module
+        spec.loader.exec_module(module)
+        return _invoke_entrypoint(module, path)
+    except KeyboardInterrupt:
+        return True
+    except SystemExit as e:
+        return e.code in (None, 0)
+    finally:
+        if had_prev_mod:
+            sys.modules[mod_name] = prev_mod
+        else:
+            sys.modules.pop(mod_name, None)
+        sys.path[:] = orig_sys_path
+        sys.argv[:] = orig_sys_argv
+        try:
+            os.chdir(orig_cwd)
+        except OSError:
+            pass
+
+
+def run_target(item) -> bool:
+    """Hedef uygulamayi mevcut terminalde tek surecte calistirir ve bitince geri doner."""
     print(f"\033[2J\033[H\033[?25hBaslatiliyor: {item['title']} ...\n")
     try:
-        subprocess.run(cmd, cwd=item["cwd"])
+        return bool(run_in_process(item))
+    except KeyboardInterrupt:
+        return True
     except Exception as e:
         print(f"\nHata olustu: {e}\nDevam etmek icin Enter'a basin...")
-        try:
-            input()
-        except Exception:
-            pass
+        if sys.stdin is not None and sys.stdin.isatty():
+            try:
+                input()
+            except Exception:
+                pass
+        return False
 
 
 def main():
@@ -177,6 +276,11 @@ def main():
             "lily": "flower",
             "poly": "3d",
             "polyhedron": "3d",
+            "cleaner": "disk",
+            "github-disk": "disk",
+            "repoguard": "guard",
+            "repo-guard": "guard",
+            "security": "guard",
         }
         mapped_arg = aliases.get(arg, arg)
 

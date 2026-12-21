@@ -2,10 +2,20 @@
 from __future__ import annotations
 
 import math
+import os
 import random
 import sys
 from dataclasses import dataclass
-from typing import List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
+
+_ROOT_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+if _ROOT_DIR not in sys.path:
+    sys.path.insert(0, _ROOT_DIR)
+
+from gravitui import Buffer as GraviBuffer
+from gravitui import Cell, Color
+from gravitui import DiffWriter as GraviDiffWriter
+from gravitui import Style
 
 import office_colors as C
 from office_colors import RGB, cw, mix, shade
@@ -114,57 +124,63 @@ class ScreenBuffer:
             rows.append("".join(self.ch[y * self.w:(y + 1) * self.w]).rstrip())
         return "\n".join(rows)
 
+    def to_gravitui_buffer(
+        self,
+        style_cache: Optional[Dict[Tuple[RGB, RGB], Style]] = None,
+        color_cache: Optional[Dict[RGB, Color]] = None,
+    ) -> GraviBuffer:
+        """ScreenBuffer içeriğini paylaşılan gravitui.Buffer'a dönüştürür."""
+        gbuf = GraviBuffer(self.w, self.h)
+        sc = style_cache if style_cache is not None else {}
+        cc = color_cache if color_cache is not None else {}
+        ch_arr, fg_arr, bg_arr = self.ch, self.fg, self.bg
+        w = self.w
+        for y in range(self.h):
+            base = y * w
+            row = gbuf.cells[y]
+            for x in range(w):
+                i = base + x
+                key = (fg_arr[i], bg_arr[i])
+                st = sc.get(key)
+                if st is None:
+                    fcol = cc.get(key[0])
+                    if fcol is None:
+                        fcol = Color(*key[0])
+                        cc[key[0]] = fcol
+                    bcol = cc.get(key[1])
+                    if bcol is None:
+                        bcol = Color(*key[1])
+                        cc[key[1]] = bcol
+                    st = Style(fg=fcol, bg=bcol)
+                    sc[key] = st
+                row[x] = Cell(ch_arr[i], st.fg, st.bg, st)
+        return gbuf
+
 
 class DiffWriter:
-    """Yalnızca değişen hücreleri yazan, titreşimsiz farksal yazıcı."""
+    """Paylaşılan gravitui.DiffWriter üzerinden farksal kare yazıcısı."""
 
     def __init__(self, out=None) -> None:
         self.out = out or sys.stdout
-        self.prev: Optional[Tuple[List[str], List[RGB], List[RGB]]] = None
-        self.size = (0, 0)
+        self._writer = GraviDiffWriter(self.out)
+        self._color_cache: Dict[RGB, Color] = {}
+        self._style_cache: Dict[Tuple[RGB, RGB], Style] = {}
 
     def invalidate(self) -> None:
-        self.prev = None
+        self._writer.invalidate()
 
-    def render_diff(self, buf: ScreenBuffer) -> str:
-        w, h = buf.w, buf.h
-        full = self.prev is None or self.size != (w, h)
-        pch, pfg, pbg = self.prev if self.prev is not None else ([], [], [])
-        parts: List[str] = []
-        cur_fg = cur_bg = None
-        for y in range(h):
-            row = y * w
-            x = 0
-            cursor = -1
-            while x < w:
-                i = row + x
-                c = buf.ch[i]
-                if c == "":
-                    x += 1
-                    continue
-                if not full and c == pch[i] and buf.fg[i] == pfg[i] and buf.bg[i] == pbg[i]:
-                    x += 1
-                    continue
-                if cursor != x:
-                    parts.append(f"\033[{y + 1};{x + 1}H")
-                f, b = buf.fg[i], buf.bg[i]
-                if f != cur_fg:
-                    parts.append(C.fg(f))
-                    cur_fg = f
-                if b != cur_bg:
-                    parts.append(C.bg(b))
-                    cur_bg = b
-                parts.append(c)
-                step = cw(c) or 1
-                x += step
-                cursor = x
-        self.prev = (buf.ch[:], buf.fg[:], buf.bg[:])
-        self.size = (w, h)
-        if not parts:
+    def _to_buffer(self, buf: ScreenBuffer | GraviBuffer) -> GraviBuffer:
+        if isinstance(buf, GraviBuffer):
+            return buf
+        return buf.to_gravitui_buffer(self._style_cache, self._color_cache)
+
+    def render_diff(self, buf: ScreenBuffer | GraviBuffer) -> str:
+        s = self._writer.render(self._to_buffer(buf))
+        if not s:
             return ""
-        return C.SYNC_ON + "".join(parts) + C.RESET + C.SYNC_OFF
+        return C.SYNC_ON + s + C.SYNC_OFF
 
-    def flush(self, buf: ScreenBuffer) -> int:
+    def flush(self, buf: ScreenBuffer | GraviBuffer) -> int:
         s = self.render_diff(buf)
         if s:
             self.out.write(s)

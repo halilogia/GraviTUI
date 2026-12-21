@@ -1,9 +1,18 @@
 """24-bit TrueColor tahta çizimi, ısı haritası görselleştirmesi ve sayfa üreticileri."""
+import os
 import sys
+
+_ROOT_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+if _ROOT_DIR not in sys.path:
+    sys.path.insert(0, _ROOT_DIR)
+
+from gravitui import Buffer, Color, DEFAULT_STYLE, DiffWriter, Style, char_width
 
 import monopoly_colors as C
 from board_data import GROUP_RGB, GROUP_TILES, TILES, Group, Kind
 from monte_carlo import group_roi, roi_table
+
+_WRITER = DiffWriter()
 
 CELL_W, CELL_H = 10, 3
 GRID = 11
@@ -129,11 +138,67 @@ def compose_board(cell_fn, center_lines):
     return out
 
 
+def _parse_sgr(style, params):
+    """SGR parametrelerini gravitui Style nesnesine uygular."""
+    if not params or params == "0":
+        return DEFAULT_STYLE
+    parts = [int(p) for p in params.split(";") if p.isdigit()]
+    fg, bg = style.fg, style.bg
+    bold, dim = style.bold, style.dim
+    i = 0
+    while i < len(parts):
+        code = parts[i]
+        if code == 0:
+            fg, bg, bold, dim = None, None, False, False
+        elif code == 1:
+            bold = True
+        elif code == 2:
+            dim = True
+        elif code == 38 and i + 4 < len(parts) and parts[i + 1] == 2:
+            fg = Color(parts[i + 2], parts[i + 3], parts[i + 4])
+            i += 4
+        elif code == 48 and i + 4 < len(parts) and parts[i + 1] == 2:
+            bg = Color(parts[i + 2], parts[i + 3], parts[i + 4])
+            i += 4
+        i += 1
+    return Style(fg=fg, bg=bg, bold=bold, dim=dim)
+
+
+def _write_ansi_line(buf, y, line):
+    """24-bit ANSI dizisini Buffer satırına hücre hücre yazar."""
+    style = DEFAULT_STYLE
+    x = 0
+    i = 0
+    n = len(line)
+    while i < n:
+        m = C._ANSI_RE.match(line, i)
+        if m:
+            seq = m.group(0)
+            if seq.endswith("m"):
+                style = _parse_sgr(style, seq[2:-1])
+            i = m.end()
+            continue
+        ch = line[i]
+        w = char_width(ch)
+        if w > 0:
+            buf.set_char(x, y, ch, style)
+            if w == 2:
+                buf.set_char(x + 1, y, "", style)
+            x += w
+        i += 1
+
+
 def draw(lines):
-    """Tüm kareyi tek yazımda çizer (titreşimsiz)."""
-    buf = C.HOME + "".join(l + "\x1b[K\n" for l in lines) + "\x1b[J"
-    sys.stdout.write(buf)
-    sys.stdout.flush()
+    """Tüm kareyi gravitui.Buffer + DiffWriter üzerinden çizer (titreşimsiz)."""
+    if not lines:
+        return
+    width = max(BOARD_W, *(C.visible_len(l) for l in lines))
+    height = len(lines)
+    buf = Buffer(width, height)
+    for y, line in enumerate(lines):
+        _write_ansi_line(buf, y, line)
+    _WRITER.out = sys.stdout
+    _WRITER.flush(buf)
 
 
 # --- Zar ---------------------------------------------------------------------

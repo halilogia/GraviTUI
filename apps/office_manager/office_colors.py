@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import math
-import sys
 import unicodedata
 from collections.abc import Sequence
 from typing import Tuple
@@ -11,10 +10,6 @@ RGB = Tuple[int, int, int]
 
 ESC = "\033"
 RESET = f"{ESC}[0m"
-HIDE_CURSOR = f"{ESC}[?25l"
-SHOW_CURSOR = f"{ESC}[?25h"
-ALT_ON = f"{ESC}[?1049h"
-ALT_OFF = f"{ESC}[?1049l"
 CLEAR = f"{ESC}[2J"
 HOME = f"{ESC}[H"
 SYNC_ON = f"{ESC}[?2026h"
@@ -131,29 +126,3 @@ COUCH: RGB = (96, 78, 156)
 COUCH_HI: RGB = (122, 104, 186)
 COFFEE_COL: RGB = (196, 88, 48)
 WATER_COL: RGB = (120, 200, 255)
-
-
-def enable_vt() -> bool:
-    """Windows konsolunda VT100 + UTF-8 modunu açar."""
-    reconf = getattr(sys.stdout, "reconfigure", None)
-    if reconf is not None:
-        try:
-            reconf(encoding="utf-8", errors="replace")
-        except (OSError, ValueError):
-            pass
-    if sys.platform != "win32":
-        return True
-    try:
-        import ctypes
-
-        k32 = ctypes.windll.kernel32
-        k32.SetConsoleOutputCP(65001)
-        k32.SetConsoleCP(65001)
-        h = k32.GetStdHandle(-11)
-        mode = ctypes.c_ulong()
-        if not k32.GetConsoleMode(h, ctypes.byref(mode)):
-            return False
-        # ENABLE_PROCESSED_OUTPUT | ENABLE_VIRTUAL_TERMINAL_PROCESSING
-        return bool(k32.SetConsoleMode(h, mode.value | 0x0001 | 0x0004))
-    except Exception:
-        return False

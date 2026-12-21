@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from typing import Deque, List, Optional, Tuple
 
 from rpg_colors import (AMBER, BLOOD, CRIMSON, CYAN, CYAN_DIM, DIM, EMBER, EMERALD, GOLD, GOLD_HI, IVORY, MUTED,
-                    NEBULA, NEBULA_TEAL, OBSIDIAN, PANEL_BG, RGB, VOID, WHITE, FrameWriter, ScreenBuffer, add,
+                    NEBULA, NEBULA_TEAL, OBSIDIAN, PANEL_BG, RGB, VOID, WHITE, ScreenBuffer, add,
                     gradient, lerp, scale, text_gradient)
 from dice_engine import DiceBody, PixelCanvas, build_shape, render_die
 from mechanics import (DC_MAX, DEFAULT_DC, DICE_TYPES, CheckResult, RollMode, default_modifiers, face_for_value,
@@ -27,78 +27,41 @@ RESULT_ROWS = 6
 STEP = 0.45  # seconds per reveal step (natural roll, then each modifier)
 FPS = 30
 
+_ROOT_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+if _ROOT_DIR not in sys.path:
+    sys.path.insert(0, _ROOT_DIR)
+
+from gravitui import DiffWriter, Terminal, terminal_size
+
 # --------------------------------------------------------------------------- terminal / input
 
-ENTER_SEQ = "\033[?1049h\033[?25l\033[?7l\033]0;RPG Dice TUI\007\033[2J"
-LEAVE_SEQ = "\033[0m\033[?7h\033[?25h\033[?1049l"
-
-
-def enable_vt() -> None:
-    """Switch the Windows console to UTF-8 and enable VT100 / TrueColor escape processing."""
-    if os.name != "nt":
-        return
-    import ctypes
-    k32 = ctypes.windll.kernel32
-    k32.SetConsoleOutputCP(65001)
-    handle = k32.GetStdHandle(-11)
-    mode = ctypes.c_uint32()
-    if k32.GetConsoleMode(handle, ctypes.byref(mode)):
-        k32.SetConsoleMode(handle, mode.value | 0x0004 | 0x0001)
-    try:
-        ctypes.windll.winmm.timeBeginPeriod(1)
-    except OSError:
-        pass
+_RPG_KEY_MAP = {
+    "up": "UP", "down": "DOWN", "left": "LEFT", "right": "RIGHT",
+    "space": " ", "enter": "\r", "esc": "\x1b", "tab": "\t",
+    "backspace": "\x08", "ctrl+c": "\x03",
+}
 
 
 def term_size() -> Tuple[int, int]:
-    try:
-        s = os.get_terminal_size(sys.__stdout__.fileno())
-        return s.columns, s.lines
-    except (OSError, ValueError, AttributeError):
-        return 100, 32
+    return terminal_size()
 
 
 class KeyReader:
-    """Non-blocking keyboard polling: msvcrt on Windows, termios/select elsewhere."""
+    """Ortak GraviTUI Terminal uzerinden non-blocking klavye okuyucu."""
 
-    WIN_ARROWS = {"H": "UP", "P": "DOWN", "K": "LEFT", "M": "RIGHT"}
-
-    def __init__(self) -> None:
-        self.win = os.name == "nt"
-        self._old = None
-        if not self.win:
-            import termios
-            import tty
-            self._termios = termios
-            self._old = termios.tcgetattr(sys.stdin.fileno())
-            tty.setcbreak(sys.stdin.fileno())
+    def __init__(self, term: Optional[Terminal] = None) -> None:
+        self._term = term or Terminal()
 
     def poll(self) -> List[str]:
         out: List[str] = []
-        if self.win:
-            import msvcrt
-            while msvcrt.kbhit():
-                ch = msvcrt.getwch()
-                if ch in ("\x00", "\xe0"):
-                    code = msvcrt.getwch()
-                    if code in self.WIN_ARROWS:
-                        out.append(self.WIN_ARROWS[code])
-                else:
-                    out.append(ch)
-            return out
-        import select
-        while select.select([sys.stdin], [], [], 0)[0]:
-            ch = sys.stdin.read(1)
-            if ch == "\x1b" and select.select([sys.stdin], [], [], 0.01)[0]:
-                seq = sys.stdin.read(2)
-                out.append({"[A": "UP", "[B": "DOWN", "[D": "LEFT", "[C": "RIGHT"}.get(seq, ""))
-            else:
-                out.append(ch)
-        return [k for k in out if k]
+        while (k := self._term.poll_key()) is not None:
+            mapped = _RPG_KEY_MAP.get(k, k)
+            if mapped:
+                out.append(mapped)
+        return out
 
     def close(self) -> None:
-        if self._old is not None:
-            self._termios.tcsetattr(sys.stdin.fileno(), self._termios.TCSADRAIN, self._old)
+        pass
 
 
 # --------------------------------------------------------------------------- layout + backdrop
@@ -709,37 +672,34 @@ def buffer_to_text(buf: ScreenBuffer) -> str:
 
 
 def run() -> None:
-    enable_vt()
-    out = sys.stdout.buffer
-    app = App(*term_size())
-    writer = FrameWriter()
-    keys = KeyReader()
-    out.write(ENTER_SEQ.encode())
-    out.flush()
+    term = Terminal()
+    app = App(*term.size())
+    writer = DiffWriter(term.out)
+    keys = KeyReader(term)
     frame = 1.0 / FPS
-    try:
-        last = time.perf_counter()
-        while not app.quit:
-            start = time.perf_counter()
-            for k in keys.poll():
-                app.handle_key(k)
-            size = term_size()
-            if size != (app.w, app.h):
-                app.resize(*size)
-                writer.invalidate()
-            app.update(min(0.05, start - last))
-            last = start
-            out.write(writer.present(app.render()).encode("utf-8"))
-            out.flush()
-            spare = frame - (time.perf_counter() - start)
-            if spare > 0:
-                time.sleep(spare)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        keys.close()
-        out.write(LEAVE_SEQ.encode())
-        out.flush()
+    with term:
+        try:
+            term.write("\033[?7l\033]0;RPG Dice TUI\007")
+            last = time.perf_counter()
+            while not app.quit:
+                start = time.perf_counter()
+                for k in keys.poll():
+                    app.handle_key(k)
+                size = term.size()
+                if size != (app.w, app.h):
+                    app.resize(*size)
+                    writer.invalidate()
+                app.update(min(0.05, start - last))
+                last = start
+                writer.flush(app.render().to_buffer())
+                spare = frame - (time.perf_counter() - start)
+                if spare > 0:
+                    time.sleep(spare)
+        except KeyboardInterrupt:
+            pass
+        finally:
+            keys.close()
+            term.write("\033[?7h")
 
 
 if __name__ == "__main__":

@@ -13,11 +13,6 @@ import office_colors as C
 from office_renderer import SCREEN_H, SCREEN_W, DiffWriter, Renderer, UIState
 from simulation import UPGRADES, Simulation
 
-try:
-    import msvcrt
-except ImportError:  # Windows dışı
-    msvcrt = None
-
 FPS = 30
 SPEEDS = {1: 1, 2: 2, 3: 4}
 ARROWS = {"H": "UP", "P": "DOWN", "K": "LEFT", "M": "RIGHT"}
@@ -142,83 +137,78 @@ UPGRADE_KEYS = list(UPGRADES)
 SPEEDS_KEYS = {"1", "2", "3"}
 
 
+_ROOT_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+if _ROOT_DIR not in sys.path:
+    sys.path.insert(0, _ROOT_DIR)
+
+from gravitui import Terminal, terminal_size
+
+_KEY_MAP = {
+    "up": "UP", "down": "DOWN", "left": "LEFT", "right": "RIGHT",
+    "ctrl+c": "CTRL_C", "esc": "ESC", "enter": "ENTER", "tab": "TAB", "space": "SPACE",
+}
+_SHARED_TERM: Optional[Terminal] = None
+
+
 # ====================================================================== terminal
 def read_key() -> Optional[str]:
-    if msvcrt is None or not msvcrt.kbhit():
+    term = _SHARED_TERM or Terminal()
+    k = term.poll_key()
+    if k is None:
         return None
-    ch = msvcrt.getwch()
-    if ch in ("\x00", "\xe0"):
-        return ARROWS.get(msvcrt.getwch())
-    if ch == "\x03":
-        return "CTRL_C"
-    if ch == "\x1b":
-        return "ESC"
-    if ch in ("\r", "\n"):
-        return "ENTER"
-    if ch == "\t":
-        return "TAB"
-    if ch == " ":
-        return "SPACE"
-    return ch.lower()
+    return _KEY_MAP.get(k, k.lower())
 
 
 def term_size():
-    try:
-        s = os.get_terminal_size()
-        return s.columns, s.lines
-    except OSError:
-        return SCREEN_W, SCREEN_H
+    w, h = terminal_size()
+    return (w, h) if w > 0 and h > 0 else (SCREEN_W, SCREEN_H)
 
 
 def run() -> int:
-    if msvcrt is None:
-        print("Bu oyun Windows terminali (msvcrt) için yazıldı.")
-        return 1
-    C.enable_vt()
-    out = sys.stdout
+    global _SHARED_TERM
+    term = Terminal()
+    _SHARED_TERM = term
+    out = term.out
     game = Game()
     renderer = Renderer()
     writer = DiffWriter(out)
-    out.write(C.ALT_ON + C.HIDE_CURSOR + C.CLEAR)
-    out.flush()
     last = time.perf_counter()
     last_size = None
     running = True
-    try:
-        while running:
-            now = time.perf_counter()
-            dt = min(now - last, 0.1)
-            last = now
-            while True:
-                key = read_key()
-                if key is None:
+    with term:
+        try:
+            while running:
+                now = time.perf_counter()
+                dt = min(now - last, 0.1)
+                last = now
+                while True:
+                    key = read_key()
+                    if key is None:
+                        break
+                    if not game.handle_key(key):
+                        running = False
+                        break
+                if not running:
                     break
-                if not game.handle_key(key):
-                    running = False
-                    break
-            if not running:
-                break
-            game.update(dt)
-            size = term_size()
-            if size != last_size:
-                last_size = size
-                writer.invalidate()
-                out.write(C.RESET + C.CLEAR)
-            if size[0] < SCREEN_W or size[1] < SCREEN_H:
-                msg = f"Terminal çok küçük: {size[0]}x{size[1]}  (gerekli {SCREEN_W}x{SCREEN_H})"
-                out.write(f"{C.HOME}{C.RESET}{msg}")
-                out.flush()
-                writer.invalidate()
-            else:
-                writer.flush(renderer.render(game.sim, game.ui, dt))
-            spare = 1.0 / FPS - (time.perf_counter() - now)
-            if spare > 0:
-                time.sleep(spare)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        out.write(C.RESET + C.SHOW_CURSOR + C.ALT_OFF)
-        out.flush()
+                game.update(dt)
+                size = term_size()
+                if size != last_size:
+                    last_size = size
+                    writer.invalidate()
+                    out.write(C.RESET + C.CLEAR)
+                if size[0] < SCREEN_W or size[1] < SCREEN_H:
+                    msg = f"Terminal çok küçük: {size[0]}x{size[1]}  (gerekli {SCREEN_W}x{SCREEN_H})"
+                    out.write(f"{C.HOME}{C.RESET}{msg}")
+                    out.flush()
+                    writer.invalidate()
+                else:
+                    writer.flush(renderer.render(game.sim, game.ui, dt))
+                spare = 1.0 / FPS - (time.perf_counter() - now)
+                if spare > 0:
+                    time.sleep(spare)
+        except KeyboardInterrupt:
+            pass
+    _SHARED_TERM = None
     print(f"Oyun bitti. Gün {game.sim.day}, bütçe ${game.sim.funds:,}, teslim edilen sprint {game.sim.delivered}.")
     return 0
 

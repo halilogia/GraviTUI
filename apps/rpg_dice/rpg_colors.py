@@ -1,10 +1,19 @@
 """24-bit TrueColor palette, gradient helpers, ANSI formatters and the double-buffered cell grid."""
 from __future__ import annotations
 
+import io
 import math
+import os
+import sys
 from functools import lru_cache
 from collections.abc import Sequence
 from typing import Callable, List, Optional, Tuple, Union
+
+_ROOT_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+if _ROOT_DIR not in sys.path:
+    sys.path.insert(0, _ROOT_DIR)
+
+from gravitui import Buffer, Cell, Color, DiffWriter, Style
 
 RGB = Tuple[int, int, int]
 ESC = "\033["
@@ -81,18 +90,14 @@ def hsv(h: float, s: float, v: float) -> RGB:
     return (clamp8(r * 255), clamp8(g * 255), clamp8(b * 255))
 
 
-@lru_cache(maxsize=16384)
-def fg(c: RGB) -> str:
-    return f"{ESC}38;2;{c[0]};{c[1]};{c[2]}m"
+@lru_cache(maxsize=8192)
+def _rgb_to_color(c: RGB) -> Color:
+    return Color(c[0], c[1], c[2])
 
 
 @lru_cache(maxsize=16384)
-def bg(c: RGB) -> str:
-    return f"{ESC}48;2;{c[0]};{c[1]};{c[2]}m"
-
-
-def cursor(x: int, y: int) -> str:
-    return f"{ESC}{y + 1};{x + 1}H"
+def _cell_style(f: RGB, b: RGB) -> Style:
+    return Style(fg=_rgb_to_color(f), bg=_rgb_to_color(b))
 
 
 ColorSpec = Union[RGB, Callable[[int, int], RGB]]
@@ -198,49 +203,38 @@ class ScreenBuffer:
                     new.extend([blank] * w)
             lst[:] = new
 
+    def to_buffer(self) -> Buffer:
+        """Convert this flat cell grid into a shared gravitui.Buffer."""
+        w, h = self.w, self.h
+        out = Buffer(w, h)
+        ch, fgl, bgl = self.ch, self.fg, self.bg
+        cells = out.cells
+        cell_fn = Cell
+        style_fn = _cell_style
+        for y in range(h):
+            row = cells[y]
+            base = y * w
+            for x in range(w):
+                i = base + x
+                st = style_fn(fgl[i], bgl[i])
+                row[x] = cell_fn(ch[i], st.fg, st.bg, st)
+        return out
+
 
 class FrameWriter:
-    """Diffs the new buffer against the last presented one and emits ONE escape string per frame."""
+    """Adapts ScreenBuffer frames to the shared gravitui.DiffWriter engine."""
 
     def __init__(self) -> None:
-        self.prev: Optional[ScreenBuffer] = None
+        self._writer = DiffWriter(out=None)
 
     def invalidate(self) -> None:
-        self.prev = None
+        self._writer.invalidate()
 
     def present(self, buf: ScreenBuffer) -> str:
-        w = buf.w
-        prev = self.prev
-        parts: List[str] = []
-        fresh = prev is None or prev.w != buf.w or prev.h != buf.h
-        if fresh:
-            parts.append(RESET + ESC + "2J")
-            pch = pfg = pbg = None
-        else:
-            pch, pfg, pbg = prev.ch, prev.fg, prev.bg
-        cur_fg = cur_bg = None
-        last = -2
-        ch, fgl, bgl = buf.ch, buf.fg, buf.bg
-        for i in range(w * buf.h):
-            c, f, b = ch[i], fgl[i], bgl[i]
-            if pch is not None and pch[i] == c and pfg[i] == f and pbg[i] == b:
-                continue
-            if i != last + 1 or i % w == 0:
-                parts.append(cursor(i % w, i // w))
-            if b != cur_bg:
-                parts.append(bg(b))
-                cur_bg = b
-            if f != cur_fg and c != " ":
-                parts.append(fg(f))
-                cur_fg = f
-            parts.append(c)
-            last = i
-        if fresh:
-            self.prev = ScreenBuffer(buf.w, buf.h)
-        self.prev.copy_from(buf)
-        if parts:
-            parts.append(RESET)
-        return "".join(parts)
+        sink = io.StringIO()
+        self._writer.out = sink
+        self._writer.flush(buf.to_buffer())
+        return sink.getvalue()
 
 
 def text_gradient(stops: Sequence[RGB], shift: float = 0.0) -> Callable[[int, int], RGB]:
