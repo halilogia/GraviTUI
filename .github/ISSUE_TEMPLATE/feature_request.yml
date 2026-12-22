@@ -1,0 +1,32 @@
+name: Feature request
+description: Suggest an improvement or new widget/app for GraviTUI
+title: "feat: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or motivation
+      description: What limitation are you hitting?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the API, widget, or behavior you would like.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: checkboxes
+    id: constraints
+    attributes:
+      label: Project constraints
+      options:
+        - label: This proposal can be implemented with the Python standard library only (no new runtime dependencies).
+          required: true
+        - label: This proposal keeps widgets headless-testable through Buffer.
+          required: true

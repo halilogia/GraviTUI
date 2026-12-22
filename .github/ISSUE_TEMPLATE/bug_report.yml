@@ -1,0 +1,60 @@
+name: Bug report
+description: Report a reproducible bug in GraviTUI or a bundled app
+title: "bug: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. Please include a minimal reproduction and the exact test command output.
+  - type: input
+    id: version
+    attributes:
+      label: GraviTUI version / commit
+      placeholder: "v1.1.0 or commit SHA"
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Windows Terminal
+        - Windows conhost
+        - Linux
+        - macOS
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: python
+    attributes:
+      label: Python version
+      placeholder: "3.13.0"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the command or code snippet and any input/terminal size details.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior / traceback
+    validations:
+      required: true
+  - type: textarea
+    id: tests
+    attributes:
+      label: Test output
+      description: Output of `python -m unittest discover -s tests -t .` if applicable.
+      render: text

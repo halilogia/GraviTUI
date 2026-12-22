@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/halilogia/GraviTUI/security/advisories/new
+    about: Report security issues privately instead of opening a public issue.
+  - name: Documentation and roadmap
+    url: https://github.com/halilogia/GraviTUI#documentation
+    about: Check README, ARCHITECTURE, ROADMAP and KNOWLEDGE before filing an issue.

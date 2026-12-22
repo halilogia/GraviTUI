@@ -17,7 +17,7 @@ Kanıt: `README.md` Gereksinimler, `gravitui/core/terminal.py`.
 
 ### [ADR-03] Widget'lar yalnızca `Buffer`'a yazar
 Widget `render` içinde stdout'a, `print`'e veya terminal nesnesine dokunulmaz.
-Sebep: `tests/` gerçek terminal olmadan (headless) çalışır; 288 test ~2.1 sn'de biter.
+Sebep: `tests/` gerçek terminal olmadan (headless) çalışır; 301 test ~3 sn'de biter.
 stdout'a yazan tek yer `Terminal` ve `DiffWriter.flush`.
 
 ### [ADR-04] Diff tabanlı tek yazma
@@ -113,17 +113,30 @@ değişmeyen kare: `0.0 B/kare`; tam çizim: `104.8 FPS`, `9.543 ms/kare`; grafi
 Ancak bu sayılar ConPTY/Windows Terminal I/O gecikmesini içermez; gerçek terminalde "60 FPS çalışıyor"
 iddiası ayrı bir ConPTY ölçümü olmadan kanıtsızdır.
 
+### [GOTCHA-14] ESC tek bayt olarak çözülmez
+`\x1b` anında `esc`e çevrilirse ok tuşları ve SGR fare dizileri parçalanır; SGR fare dizisindeki
+ilk bayt modal kapatabilir. `Terminal.poll_key()` ESC sonrası `_ESC_TIMEOUT` (30 ms)
+ile CSI/SS3 dizisinin final baytını okur; SGR fare `\x1b[<...M/m` tam string olarak döner
+(`test_terminal.py`, `test_app_events.py`).
+
+### [GOTCHA-15] Geniş karakterin eş hücresi yetim bırakılmaz
+`put_str` geniş karakteri sol hücreye, `""` devam hücresini sağa yazar. `set_cell` sol veya sağ
+hücreyi ezerken `_break_wide_at()` eş hücreyi boşluğa çevirir; aksi halde `DiffWriter` `""`
+hücresini atladığı için terminalde hayalet parça kalır. İkinci sütunu tampon/clip dışında kalan
+geniş karakter hiç yazılmaz (`test_buffer.py`, `test_diff.py`).
+
 ## 3. Doğrulama
 
 ```powershell
-python -m unittest discover -s tests -t .   # 288 test, ~2.1 sn, OK
+python -m unittest discover -s tests -t .   # 301 test, ~3 sn, OK
 python tools/bench_diff.py                  # headless Buffer + DiffWriter benchmark
 python run_hub.py                           # etkileşimli tek süreçli launcher
 python run_hub.py blackhole                 # tek uygulama
 ```
 
-CI (`.github/workflows/ci.yml`): `py_compile` + GravityGuard secret taraması (Anthropic API anahtarı,
-GitHub PAT ve AWS access key önekleri). `ci-autofix.yml` yalnızca PR açar, varsayılan dala push etmez, test atlayamaz.
+CI (`.github/workflows/ci.yml`): `compileall` + headless `unittest` paketi + GravityGuard secret taraması
+(Anthropic API anahtarı, GitHub PAT ve AWS access key önekleri). `ci-autofix.yml` yalnızca PR açar,
+varsayılan dala push etmez, test atlayamaz.
 
 ## 4. Değişiklik kontrol listesi
 

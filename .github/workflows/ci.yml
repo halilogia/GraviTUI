@@ -23,7 +23,10 @@ jobs:
           python-version: "3.12"
 
       - name: Compile and Syntax Check
-        run: python -m py_compile run_hub.py
+        run: python -m compileall -q gravitui apps examples tests run_hub.py
+
+      - name: Run Headless Test Suite
+        run: python -m unittest discover -s tests -t .
 
       - name: GravityGuard Secret Leak Check
         run: |

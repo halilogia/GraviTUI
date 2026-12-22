@@ -1,29 +1,31 @@
 # Yol Haritası
 
-## v0.1.0 — Temel (tamamlandı)
-- [x] core: Color/Style, Cell/Buffer, DiffWriter, Terminal (Windows VT + msvcrt)
+Güncel sürüm: **v1.1.0** (2026-12-22). Sürüm kayıtları [CHANGELOG.md](CHANGELOG.md) içindedir.
+
+## v1.1.0 — Grafikler, Birleşik Hub ve Kararlılık (tamamlandı, 2026-12-22)
+- [x] `Sparkline`, `BarChart`, `LineChart` (2×4 Braille alt-piksel canvas) ve NaN/Inf güvenliği
+- [x] `pyproject.toml` (sıfır bağımlılıklı PEP 621 paketleme, `gravitui` CLI giriş noktası)
+- [x] 7 uygulamanın ortak `Buffer` + `DiffWriter` motoruna taşınması ve tek süreçli `run_hub.py`
+- [x] `App` olay yönlendirmesi (`dispatch_event`, `on_mouse`, `on_resize`, `mouse`)
+- [x] POSIX/Windows CSI, SS3 ve SGR fare dizilerinin bölünmeden okunması
+- [x] Geniş karakter (CJK/emoji) eş hücre temizliği ve sınır kırpması
+- [x] CI'da tüm kaynakların derlenmesi + 301 headless test
+- [x] Profesyonel README, topluluk dosyaları, GitHub release ve sürüm etiketi
+
+## v1.0.0 — İlk Kararlı Sürüm (tamamlandı, 2026-12-05)
+- [x] core: Color/Style, Cell/Buffer, DiffWriter, Terminal (Windows VT + msvcrt, POSIX raw)
 - [x] layout: Rect, Constraint, Layout.split
-- [x] widgets: Block, Paragraph, List, Table, Gauge, Tabs, Popup
-- [x] extensions: Canvas3D, ParticleFX, TileMap, Tree
-- [x] 4 örnek, headless testler, `run.bat` / `run.ps1`
+- [x] widgets: Block, Paragraph, List, Table, Gauge, Tabs, Popup, Modal, TextInput, Scrollbar
+- [x] extensions: Canvas3D, ParticleFX, TileMap, Tree, Flower, CyberEye, BlackHole, Pennywise
+- [x] Uygulamalar, örnekler 01–08, headless testler, `run.bat` / `run.ps1`
 
-## v0.2.0 — Etkileşim (tamamlandı)
-- [x] Fare desteği (SGR 1006) ve odak/olay yönlendirme (`App.dispatch_event`, `on_mouse`)
-- [x] Yeniden boyutlandırma olayı (`App.run()` içinde `on_resize` callback'i; `WINDOW_BUFFER_SIZE_EVENT` tabanlı okuma opsiyonel geliştirme)
-- [x] Metin girişi widget'ı (`TextInput`) ve `Scrollbar`
-- [x] Geniş karakter (CJK / emoji) genişlik hesabı (`wcwidth` benzeri `char_width`/`str_width`, stdlib `unicodedata` ile)
-
-## v0.3.0 — Görsel
-- [ ] Canvas3D: Gouraud shading, doku/UV, çizgi (wireframe) modu, OBJ yükleyici
-- [x] `Sparkline`, `BarChart`, `LineChart` (braille alt-piksel canvas)
-- [ ] Animasyon/tween yardımcıları ve tema sistemi
-
-## v0.4.0 — Paketleme & Birleştirme
-- [x] `pyproject.toml` (sıfır bağımlılıklı PEP 621 paketleme, `gravitui` CLI giriş noktası; PyPI yayını bekleniyor)
-- [x] 7 uygulamanın ortak GraviTUI render motoruna (`Buffer` + `DiffWriter`) alınması ve tek süreçli `run_hub.py`
-- [ ] Linux/macOS terminal modu (termios raw) için gerçek ortamda tam test (mock testleri mevcut)
-- [ ] Performans: yalnızca kirli satır takibi, ağır döngülerde `array`/bytearray tamponları
-
-## Fikirler (kapsam dışı değil)
-- Widget'lar için `StatefulWidget` ayrımı (StatefulWidget mimarisi)
-- Kaydet/oynat: karelerin `.ansi` dosyasına kaydı (devlog klipleri için)
+## Planlanan iyileştirmeler (v1.2+)
+- [ ] Canvas3D: Gouraud shading, doku/UV eşleme, wireframe modu, OBJ yükleyici
+- [ ] Animasyon/tween yardımcıları (`ease_in_out`, `spring`) ve tek kaynaklı tema sistemi
+- [ ] Linux/macOS `termios` raw modu için gerçek TTY doğrulaması
+- [ ] Performans: yalnızca kirli satır takibi, sıcak döngüde `array`/`bytearray` tamponları
+- [ ] PyPI yayını
+- [ ] `--headless` bayrağı: CI'da etkileşimsiz kare doğrulaması
+- [ ] Stateful widget ayrımı
+- [ ] Kareleri `.ansi` dosyasına kaydet/oynat (devlog klipleri)
+- [ ] README vitrinine Hub ve örnek ekran görüntüleri ekle

@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-22
+
 - **CI autofix (`.github/workflows/ci-autofix.yml`):** when CI fails on a push, Claude reproduces the failure, fixes the root cause with a test and opens a PR from `ci-autofix/<sha>`. It never pushes to the default branch and may not skip tests, loosen checks or add suppression comments. Needs the `CLAUDE_CODE_OAUTH_TOKEN` secret; without it the job skips.
 
 ### Eklendi
@@ -64,6 +66,18 @@
   gerilimli (`ease_out_back`) taç yaprak açılışı, nefes animasyonu, polen parçacıkları, kutsal geometri
   yörünge çemberleri (braille), 4 TrueColor palet (`Zambak`, `Siber Lotus`, `Altın Orkide`, `Ruh Zambağı`).
   Matematik/tuval yardımcıları `flower_math.py` içinde. Örnek 05 ve `tests/test_flower.py`.
+
+### Düzeltildi
+- **Terminal kaçış dizileri:** `Terminal.poll_key()` POSIX'te `\x1b` sonrası kısa zaman aşımıyla CSI/SS3 ve SGR fare dizilerinin tamamını okuyor; ok/Home/End/Delete/PageUp/PageDown tuşları standart adlara çevriliyor, `\x1b[<...M/m` fare olayları bölünmeden dönüyor. Windows'ta legacy tarama kodları korunurken VT dizileri de destekleniyor (`tests/test_terminal.py`, `tests/test_app_events.py`).
+- **Geniş karakter hücreleri:** `Buffer.set_cell()` / `put_str()` bir geniş karakterin sol veya sağ hücresini ezerken eş hücresini boşluğa çeviriyor; ikinci sütunu tampon veya clip sınırına sığmayan geniş karakterler yazılmıyor (`tests/test_buffer.py`, `tests/test_diff.py`).
+- **Grafik NaN/Inf güvenliği:** `_format_value()`, `Sparkline` ve `BarChart` sonlu olmayan değerleri çökmeden 0/boş olarak işliyor (`tests/test_charts.py`).
+- Denetim düzeltmeleri: `sys.modules` çakışması, filtre geri dönüşü, SGR sızıntısı, LineChart NaN koruması, Hub `CURSOR_SHOW` geçişi ve 12–13 hızlı tuşları.
+- Test paketi **301 headless test** ile genişletildi; CI artık tüm kaynakları derleyip headless test paketini çalıştırıyor.
+
+## [1.0.0] - 2026-12-05
+
+### Eklendi
+- İlk v1.0.0 GitHub sürümü: sıfır bağımlılıklı 24-bit TrueColor Python TUI motoru, `DiffWriter`, Flexbox layout, temel widget'lar, `Canvas3D`, uygulamalar ve interaktif Hub.
 
 ## [0.1.0] - 2026-10-25
 

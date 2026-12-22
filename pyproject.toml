@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "gravitui"
-version = "1.0.0"
+version = "1.1.0"
 description = "Zero-dependency, 24-bit TrueColor Pure Python 3 TUI framework with diff rendering, Flexbox layout, Canvas3D, charts, and an interactive app hub."
 readme = "README.md"
 requires-python = ">=3.9"
