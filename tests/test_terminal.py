@@ -7,6 +7,22 @@ from gravitui.core import MOUSE_OFF, MOUSE_ON, parse_sgr_mouse
 from gravitui.core.terminal import Terminal, terminal_size, translate_key, enable_windows_vt
 
 
+class _FakeStdin:
+    def __init__(self, data):
+        self._data = data
+        self._pos = 0
+
+    def has_data(self):
+        return self._pos < len(self._data)
+
+    def read(self, n=1):
+        if self._pos >= len(self._data):
+            return ""
+        ch = self._data[self._pos]
+        self._pos += 1
+        return ch
+
+
 class TestTerminal(unittest.TestCase):
     def test_terminal_properties(self):
         term = Terminal()
@@ -54,6 +70,60 @@ class TestTerminal(unittest.TestCase):
         self.assertEqual(translate_key("\x00", "H"), "up")
         self.assertEqual(translate_key("\xe0", "P"), "down")
         self.assertEqual(translate_key("a"), "a")
+        self.assertEqual(translate_key("\x1b[A"), "up")
+        self.assertEqual(translate_key("\x1b[3~"), "delete")
+        self.assertEqual(translate_key("\x1b[<0;12;5M"), "\x1b[<0;12;5M")
+
+    def test_poll_key_posix_reads_complete_csi_and_sgr_sequences(self):
+        cases = [
+            ("\x1b[A", "up"),
+            ("\x1b[B", "down"),
+            ("\x1b[C", "right"),
+            ("\x1b[D", "left"),
+            ("\x1b[H", "home"),
+            ("\x1b[F", "end"),
+            ("\x1b[3~", "delete"),
+            ("\x1b[5~", "pageup"),
+            ("\x1b[6~", "pagedown"),
+            ("\x1b[<0;12;5M", "\x1b[<0;12;5M"),
+            ("\x1b[<0;12;5m", "\x1b[<0;12;5m"),
+            ("\x1b", "esc"),
+        ]
+        for raw, expected in cases:
+            fake_stdin = _FakeStdin(raw)
+
+            def fake_select(rlist, wlist, xlist, timeout=None, _stdin=fake_stdin):
+                return ([rlist[0]] if _stdin.has_data() else [], [], [])
+
+            with (patch("gravitui.core.terminal.os.name", "posix"),
+                  patch("gravitui.core.terminal.sys.stdin", fake_stdin),
+                  patch("select.select", side_effect=fake_select)):
+                term = Terminal()
+                self.assertEqual(term.poll_key(), expected)
+
+    def test_poll_key_windows_vt_sequences(self):
+        class _FakeMsvcrt:
+            def __init__(self, data):
+                self._data = data
+                self._pos = 0
+
+            def kbhit(self):
+                return self._pos < len(self._data)
+
+            def getwch(self):
+                ch = self._data[self._pos]
+                self._pos += 1
+                return ch
+
+        for raw, expected in (
+            ("\x1b[A", "up"),
+            ("\x1b[<0;12;5M", "\x1b[<0;12;5M"),
+            ("\xe0H", "up"),
+        ):
+            fake_msvcrt = _FakeMsvcrt(raw)
+            with (patch("gravitui.core.terminal.os.name", "nt"),
+                  patch.dict("sys.modules", {"msvcrt": fake_msvcrt})):
+                self.assertEqual(Terminal().poll_key(), expected)
 
     def test_sgr_mouse_sequences_on_terminal(self):
         self.assertEqual(MOUSE_ON, "\x1b[?1000h\x1b[?1006h")

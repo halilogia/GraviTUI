@@ -119,12 +119,48 @@ class TestBuffer(unittest.TestCase):
         b = Buffer(3, 1)
         cols = b.put_str(2, 0, "中")
         self.assertEqual(cols, 2)
-        self.assertEqual(b.get(2, 0).char, "中")
+        # Ikinci sutun sigmadigi icin genis karakter yazilmaz
+        self.assertEqual(b.get(2, 0).char, " ")
+        self.assertEqual(b.to_lines()[0], "   ")
 
         b2 = Buffer(5, 1)
         b2.put_str(1, 0, "中a", clip=Rect(0, 0, 2, 1))
-        self.assertEqual(b2.get(1, 0).char, "中")
+        # Clip ikinci sutunu kapsamiyor; genis karakter ve devami yazilmaz
+        self.assertEqual(b2.get(1, 0).char, " ")
         self.assertEqual(b2.get(2, 0).char, " ")
+
+    def test_overwrite_wide_char_clears_partner_cell(self):
+        b = Buffer(4, 1)
+        b.put_str(0, 0, "中")
+        self.assertEqual(b.get(1, 0).char, "")
+        b.set_char(0, 0, "A")
+        self.assertEqual(b.get(0, 0).char, "A")
+        self.assertEqual(b.get(1, 0).char, " ")
+        self.assertEqual(b.to_lines()[0], "A   ")
+
+        b2 = Buffer(4, 1)
+        b2.put_str(0, 0, "中")
+        b2.set_char(1, 0, "B")
+        self.assertEqual(b2.get(0, 0).char, " ")
+        self.assertEqual(b2.get(1, 0).char, "B")
+        self.assertEqual(b2.to_lines()[0], " B  ")
+
+        b3 = Buffer(5, 1)
+        b3.put_str(0, 0, "中")
+        b3.put_str(1, 0, "X")
+        self.assertEqual(b3.get(0, 0).char, " ")
+        self.assertEqual(b3.get(1, 0).char, "X")
+        self.assertEqual(b3.get(2, 0).char, " ")
+
+    def test_wide_char_replacing_another_wide_char(self):
+        b = Buffer(5, 1)
+        b.put_str(0, 0, "中")
+        b.put_str(1, 0, "漢")
+        self.assertEqual(b.get(0, 0).char, " ")
+        self.assertEqual(b.get(1, 0).char, "漢")
+        self.assertEqual(b.get(2, 0).char, "")
+        self.assertEqual(b.get(3, 0).char, " ")
+        self.assertEqual(b.to_lines()[0], " 漢  ")
 
 
 if __name__ == "__main__":

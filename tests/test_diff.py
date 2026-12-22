@@ -97,6 +97,26 @@ class TestDiff(unittest.TestCase):
         self.assertIn("z", out2)
         self.assertNotIn("中", out2)
 
+    def test_wide_char_overwrite_redraws_cleared_partner(self):
+        w = DiffWriter()
+        b = Buffer(5, 1)
+        b.put_str(0, 0, "中")
+        w.render(b)
+        b.set_char(0, 0, "A")
+        out = w.render(b)
+        # Sol hucre ile birlikte yetim kalan devam hucresi de boslukla boyanmali
+        self.assertIn("\x1b[1;1H", out)
+        self.assertIn("A ", out)
+        self.assertEqual(b.to_lines()[0], "A    ")
+
+    def test_wide_char_right_edge_clipping_does_not_draw_half(self):
+        w = DiffWriter()
+        b = Buffer(3, 1)
+        b.put_str(2, 0, "中")
+        self.assertEqual(b.to_lines()[0], "   ")
+        out = w.render(b)
+        self.assertNotIn("中", out)
+
     def test_zero_width_manual_cell_advances_cx_at_least_one(self):
         w = DiffWriter()
         b = Buffer(4, 1)

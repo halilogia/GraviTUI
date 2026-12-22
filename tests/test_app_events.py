@@ -5,6 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from gravitui.app import App
+from gravitui.core.terminal import Terminal
 
 
 class _FakeTerminal:
@@ -94,6 +95,59 @@ class TestAppEvents(unittest.TestCase):
         # Returning True from on_mouse signals exit
         self.assertTrue(app.dispatch_event("\x1b[<2;3;4M"))
         self.assertEqual(mouse_events[-1], ("mouse:right", 2, 3))
+
+    def test_dispatch_csi_arrow_keys(self):
+        seen = []
+
+        def on_key(k):
+            seen.append(k)
+            return k == "q"
+
+        app = App(lambda buf, dt: None, on_key=on_key)
+        self.assertFalse(app.dispatch_event("up"))
+        self.assertFalse(app.dispatch_event("down"))
+        self.assertFalse(app.dispatch_event("left"))
+        self.assertFalse(app.dispatch_event("right"))
+        self.assertTrue(app.dispatch_event("q"))
+        self.assertEqual(seen, ["up", "down", "left", "right", "q"])
+
+    def test_poll_key_sequences_dispatch_without_fragmentation(self):
+        class _FakeStdin:
+            def __init__(self, data):
+                self._data = data
+                self._pos = 0
+
+            def has_data(self):
+                return self._pos < len(self._data)
+
+            def read(self, n=1):
+                if self._pos >= len(self._data):
+                    return ""
+                ch = self._data[self._pos]
+                self._pos += 1
+                return ch
+
+        keys, mouse = [], []
+        app = App(
+            lambda buf, dt: None,
+            on_key=lambda k: keys.append(k) or False,
+            on_mouse=lambda ev, x, y: mouse.append((ev, x, y)) or False,
+        )
+
+        for raw in ("\x1b[A", "\x1b[<0;12;5M"):
+            fake_stdin = _FakeStdin(raw)
+
+            def fake_select(rlist, wlist, xlist, timeout=None, _stdin=fake_stdin):
+                return ([rlist[0]] if _stdin.has_data() else [], [], [])
+
+            with (patch("gravitui.core.terminal.os.name", "posix"),
+                  patch("gravitui.core.terminal.sys.stdin", fake_stdin),
+                  patch("select.select", side_effect=fake_select)):
+                key = Terminal().poll_key()
+            app.dispatch_event(key)
+
+        self.assertEqual(keys, ["up"])
+        self.assertEqual(mouse, [("mouse:left", 11, 4)])
 
     def test_dispatch_unparsed_or_unhandled_mouse_ignored_not_leaked_to_on_key(self):
         keys = []

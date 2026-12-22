@@ -19,6 +19,7 @@ from gravitui.widgets import (
     BarChart as WBarChart,
     LineChart as WLineChart,
 )
+from gravitui.widgets.charts import _format_value
 
 SPARK_CHARS = set("▁▂▃▄▅▆▇█")
 
@@ -85,6 +86,21 @@ class TestSparkline(unittest.TestCase):
         Sparkline([42]).render(Rect(0, 0, 4, 1), buf2)
         self.assertEqual(buf2.get(0, 0).char, "█")
         self.assertEqual(buf2.get(1, 0).char, " ")
+
+    def test_non_finite_values_and_max_value(self):
+        nan, inf = float("nan"), float("inf")
+        for data, max_value in (
+            ([nan, inf, -inf, 5], None),
+            ([1, 2, 3], nan),
+            ([1, 2, 3], inf),
+            ([nan, inf], 10),
+        ):
+            for height in (1, 3):
+                buf = Buffer(6, height)
+                Sparkline(data, max_value=max_value).render(Rect(0, 0, 6, height), buf)
+                for row in buf.cells:
+                    for cell in row:
+                        self.assertTrue(cell.char == " " or cell.char in SPARK_CHARS)
 
     def test_block_wrapping_and_clipping(self):
         buf = Buffer(10, 5)
@@ -164,6 +180,38 @@ class TestBarChart(unittest.TestCase):
         for y in range(3):
             for x in range(8):
                 self.assertNotEqual(buf.get(x, y).char, "█")
+
+    def test_non_finite_values_render_safely(self):
+        nan, inf = float("nan"), float("inf")
+        buf = Buffer(16, 5)
+        data = [("N", nan), ("I", inf), ("J", -inf), ("V", 5)]
+        BarChart(data, bar_width=3, bar_gap=1).render(Rect(0, 0, 16, 5), buf)
+        text = "\n".join(buf.to_lines())
+        self.assertNotIn("nan", text.lower())
+        self.assertNotIn("inf", text.lower())
+        self.assertEqual(buf.to_lines()[4].strip(), "N   I   J   V")
+        # NaN/Inf cubuklar 0 kabul edilir; sadece sonlu 5 degeri cizilir
+        self.assertFalse(any(
+            buf.get(0, y).char in SPARK_CHARS for y in range(4)
+        ))
+
+        # NaN/Inf max_value çökmemeli, çubuklar sıfır seviyede kalmalı
+        for max_value in (nan, inf, -inf):
+            buf2 = Buffer(8, 4)
+            BarChart([("A", 5)], max_value=max_value, bar_width=3).render(
+                Rect(0, 0, 8, 4), buf2
+            )
+            for y in range(3):
+                for x in range(8):
+                    self.assertNotIn(buf2.get(x, y).char, SPARK_CHARS)
+            self.assertEqual(buf2.get(1, 3).char, "A")
+
+    def test_format_value_non_finite(self):
+        for bad in (float("nan"), float("inf"), float("-inf")):
+            self.assertEqual(_format_value(bad, 4), "")
+            self.assertEqual(_format_value(bad, 0), "")
+        self.assertEqual(_format_value(1500, 4), "1.5k")
+        self.assertEqual(_format_value(10, 4), "10")
 
     def test_block_wrapping_and_clipping(self):
         buf = Buffer(12, 7)

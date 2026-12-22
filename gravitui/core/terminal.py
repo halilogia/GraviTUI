@@ -23,6 +23,19 @@ MOUSE_OFF = "\x1b[?1006l\x1b[?1000l"
 
 _SGR_MOUSE_RE = re.compile(r"^\x1b\[<(\d+);(\d+);(\d+)([Mm])$")
 
+_ESC_TIMEOUT = 0.03
+
+_CSI_KEYS = {
+    "A": "up", "B": "down", "C": "right", "D": "left",
+    "H": "home", "F": "end",
+}
+_CSI_TILDE = {
+    "1": "home", "2": "insert", "3": "delete", "4": "end",
+    "5": "pageup", "6": "pagedown", "7": "home", "8": "end",
+}
+_SS3_KEYS = {"A": "up", "B": "down", "C": "right", "D": "left",
+             "H": "home", "F": "end"}
+
 _SPECIAL = {
     # msvcrt: 0x00/0xE0 oneki + kod
     "H": "up", "P": "down", "K": "left", "M": "right",
@@ -62,10 +75,29 @@ def terminal_size() -> Tuple[int, int]:
     return s.columns, s.lines
 
 
+def _translate_escape(seq: str) -> str:
+    """Tam ESC/CSI/SS3 dizisini okunur ada cevirir; SGR fare dizisini aynen dondurur."""
+    if seq == "\x1b":
+        return "esc"
+    if seq.startswith("\x1b[<"):
+        return seq
+    if seq.startswith("\x1b[") and len(seq) >= 3:
+        params, final = seq[2:-1], seq[-1]
+        if final == "~":
+            return _CSI_TILDE.get(params.split(";")[0], seq)
+        key = _CSI_KEYS.get(final)
+        return key if key is not None else seq
+    if seq.startswith("\x1bO") and len(seq) >= 3:
+        return _SS3_KEYS.get(seq[2], seq)
+    return seq
+
+
 def translate_key(first: str, second: Optional[str] = None) -> str:
     """msvcrt tus kodunu okunur ada cevirir (test edilebilir saf fonksiyon)."""
     if first in ("\x00", "\xe0"):
         return _SPECIAL.get(second or "", f"key:{ord(second) if second else 0}")
+    if first.startswith("\x1b") and len(first) > 1:
+        return _translate_escape(first)
     if first in _PLAIN:
         return _PLAIN[first]
     if first == "\x03":
@@ -195,6 +227,57 @@ class Terminal:
     def __exit__(self, *exc) -> None:
         self.leave()
 
+    def _read_posix_char(self, timeout_sec: float) -> Optional[str]:
+        import select
+        try:
+            if not select.select([sys.stdin], [], [], max(0.0, timeout_sec))[0]:
+                return None
+            return sys.stdin.read(1) or None
+        except Exception:
+            return None
+
+    def _read_posix_escape(self) -> str:
+        seq = "\x1b"
+        nxt = self._read_posix_char(_ESC_TIMEOUT)
+        if nxt is None:
+            return seq
+        seq += nxt
+        if nxt == "[":
+            while True:
+                c = self._read_posix_char(_ESC_TIMEOUT)
+                if c is None:
+                    break
+                seq += c
+                if 0x40 <= ord(c) <= 0x7E:
+                    break
+        elif nxt == "O":
+            c = self._read_posix_char(_ESC_TIMEOUT)
+            if c is not None:
+                seq += c
+        return seq
+
+    def _read_windows_escape(self, msvcrt) -> str:
+        import time
+        seq = "\x1b"
+        deadline = time.perf_counter() + _ESC_TIMEOUT
+        while True:
+            if msvcrt.kbhit():
+                c = msvcrt.getwch()
+                seq += c
+                if len(seq) == 2 and c not in ("[", "O"):
+                    break
+                if (seq.startswith("\x1b[") and len(seq) >= 3
+                        and 0x40 <= ord(seq[-1]) <= 0x7E):
+                    break
+                if seq.startswith("\x1bO") and len(seq) >= 3:
+                    break
+                deadline = time.perf_counter() + _ESC_TIMEOUT
+            elif time.perf_counter() >= deadline:
+                break
+            else:
+                time.sleep(0.005)
+        return seq
+
     def poll_key(self, timeout_ms: int = 0) -> Optional[str]:
         """Bloklamadan veya timeout_ms kadar bekleyerek tek tus okur; yoksa None."""
         if os.name == "nt":
@@ -211,15 +294,13 @@ class Terminal:
             ch = msvcrt.getwch()
             if ch in ("\x00", "\xe0"):
                 return translate_key(ch, msvcrt.getwch())
+            if ch == "\x1b":
+                return _translate_escape(self._read_windows_escape(msvcrt))
             return translate_key(ch)
-        import select
         timeout_sec = max(0.0, timeout_ms / 1000.0)
-        try:
-            if not select.select([sys.stdin], [], [], timeout_sec)[0]:
-                return None
-            ch = sys.stdin.read(1)
-        except Exception:
-            return None
+        ch = self._read_posix_char(timeout_sec)
         if not ch:
             return None
+        if ch == "\x1b":
+            return _translate_escape(self._read_posix_escape())
         return translate_key(ch)

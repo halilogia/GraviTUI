@@ -62,12 +62,32 @@ class Buffer:
     def get(self, x: int, y: int) -> Cell:
         return self.cells[y][x] if self.in_bounds(x, y) else BLANK
 
+    def _break_wide_at(self, x: int, y: int) -> None:
+        """Hucre bir genis karakterin parcasiysa es hucresini bosluga cevirir."""
+        if not self.in_bounds(x, y):
+            return
+        cell = self.cells[y][x]
+        if cell.char == "":
+            if x > 0 and char_width(self.cells[y][x - 1].char) == 2:
+                self.cells[y][x - 1] = BLANK
+        elif char_width(cell.char) == 2:
+            if x + 1 < self.width and self.cells[y][x + 1].char == "":
+                self.cells[y][x + 1] = BLANK
+
     def set_cell(self, x: int, y: int, cell: Cell, clip: Optional[Rect] = None) -> None:
         if not self.in_bounds(x, y):
             return
         if clip is not None and not clip.contains(x, y):
             return
+        w = char_width(cell.char) if cell.char else 0
+        if w == 2 and (x + 1 >= self.width or (clip is not None and not clip.contains(x + 1, y))):
+            return
+        self._break_wide_at(x, y)
+        if w == 2:
+            self._break_wide_at(x + 1, y)
         self.cells[y][x] = cell
+        if w == 2:
+            self.cells[y][x + 1] = Cell("", cell.fg, cell.bg, cell.style)
 
     def set_char(self, x: int, y: int, ch: str, style: Style = DEFAULT_STYLE,
                  clip: Optional[Rect] = None) -> None:
@@ -81,11 +101,7 @@ class Buffer:
             w = char_width(ch)
             if w == 0:
                 continue
-            if self.in_bounds(x + col, y) and (clip is None or clip.contains(x + col, y)):
-                self.cells[y][x + col] = Cell(ch, style.fg, style.bg, style)
-            if w == 2:
-                if self.in_bounds(x + col + 1, y) and (clip is None or clip.contains(x + col + 1, y)):
-                    self.cells[y][x + col + 1] = Cell("", style.fg, style.bg, style)
+            self.set_cell(x + col, y, Cell(ch, style.fg, style.bg, style), clip)
             col += w
         return col
 

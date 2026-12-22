@@ -25,9 +25,17 @@ _BRAILLE_BITS: Tuple[Tuple[int, int], ...] = (
 Point = Union[float, int, Tuple[float, float]]
 
 
+def _finite_or_zero(value: float) -> float:
+    """Sonlu olmayan (NaN/Inf) degeri 0.0'a indirger."""
+    value = float(value)
+    return value if math.isfinite(value) else 0.0
+
+
 def _format_value(value: float, width: int) -> str:
     """Sayisal degeri dar sutun genisligine sigacak sekilde kisaltir."""
     if width <= 0:
+        return ""
+    if not math.isfinite(value):
         return ""
     abs_v = abs(value)
     if abs_v >= 1_000_000_000:
@@ -95,8 +103,8 @@ class Sparkline(Widget):
         if area.is_empty() or not self.data:
             return
 
-        values = [max(0.0, float(v)) for v in self.data[-area.width :]]
-        max_val = float(self.max_value) if self.max_value is not None else max(values, default=0.0)
+        values = [max(0.0, _finite_or_zero(v)) for v in self.data[-area.width :]]
+        max_val = _finite_or_zero(self.max_value) if self.max_value is not None else max(values, default=0.0)
 
         if area.height == 1:
             y = area.y
@@ -166,8 +174,9 @@ class BarChart(Widget):
         if bar_height <= 0:
             return
 
-        clamped = [max(0.0, v) for _, v in self.data]
-        max_val = float(self.max_value) if self.max_value is not None else max(clamped, default=0.0)
+        clamped = [max(0.0, _finite_or_zero(v)) for _, v in self.data]
+        max_val = (_finite_or_zero(self.max_value) if self.max_value is not None
+                   else max(clamped, default=0.0))
         total_levels = bar_height * 8
 
         bw = self.bar_width
@@ -179,7 +188,7 @@ class BarChart(Widget):
                 break
             vis_w = min(bw, area.right - bx)
             bar_clip = Rect(bx, area.y, vis_w, area.height).intersect(area)
-            val = max(0.0, raw_val)
+            val = max(0.0, _finite_or_zero(raw_val))
 
             if max_val <= 0.0 or val <= 0.0:
                 level = 0
